@@ -31,7 +31,7 @@ function loadCorrida(){ if(CORR.loading) return CORR.loading;
 /* desenha a imagem com a câmera: zoom (1 = largura da tela), ponto da imagem (ix,iy) colocado em (sx,sy) */
 function corrCam(c,src,zoom,ix,iy,sx,sy){ const iw=CORR.img.naturalWidth, s=W/iw*zoom; c.drawImage(src,sx-ix*s,sy-iy*s,iw*s,CORR.img.naturalHeight*s); }
 function sceneCorrida(c,t){ c.fillStyle='#000'; c.fillRect(0,0,W,H); if(!CORR.img) return;
-  const A={z:2.25,ix:290,iy:720,sy:820}, B={z:1+.035*seg(t,3.6,7.6),ix:470,iy:1170,sy:1221}, m=eo(seg(t,2.5,3.7)), L=(a,b)=>a+(b-a)*m;
+  const A={z:2.25,ix:290,iy:720,sy:820}, B={z:1+.03*seg(t,3.8,10.4),ix:CORR.img.naturalWidth/2,iy:CORR.img.naturalHeight/2,sy:960}, m=eo(seg(t,2.5,3.7)), L=(a,b)=>a+(b-a)*m;
   const z=t<2.5?A.z-.12*seg(t,0,2.5):L(A.z-.12,B.z), ix=L(A.ix,B.ix)+(t<2.5?40*seg(t,0,2.5):40*(1-m)), iy=L(A.iy,B.iy), sy=L(A.sy,B.sy);
   corrCam(c,CORR.gray||CORR.img,z,ix,iy,540,sy);
   const w=eo(seg(t,2.6,3.8)); if(w>0){ const x0=W*(1-w); c.save(); c.beginPath(); c.rect(x0,0,W-x0+1,H); c.clip(); corrCam(c,CORR.img,z,ix,iy,540,sy); c.restore();
@@ -41,12 +41,11 @@ function sceneCorrida(c,t){ c.fillStyle='#000'; c.fillRect(0,0,W,H); if(!CORR.im
     soft(c,'Todo dia, a mesma corrida.',540,1300,fSerif(fitF(c,'Todo dia, a mesma corrida.',920,fSerif,64)),WH,t,.35,'ghost');
     soft(c,'Mesmo trânsito. Mesmo chefe. Mesmo salário.',540,1380,fMed(fitF(c,'Mesmo trânsito. Mesmo chefe. Mesmo salário.',900,fMed,32)),'#B9B5AF',t,1.1,'ghost'); c.restore(); }
   /* fase 3: o pôster em cor + a escolha */
-  const a3=eo(seg(t,3.6,4.2)); if(a3>0){ c.save(); c.globalAlpha*=a3; const g=c.createLinearGradient(0,330,0,560); g.addColorStop(0,'rgba(0,0,0,0)'); g.addColorStop(.5,'rgba(0,0,0,.55)'); g.addColorStop(1,'rgba(0,0,0,0)'); c.fillStyle=g; c.fillRect(0,330,W,230); c.restore();
-    c.save(); c.shadowColor='rgba(0,0,0,.85)'; c.shadowBlur=18*Q; soft(c,'Nossos alunos escolheram outro caminho.',540,450,fSerif(fitF(c,'Nossos alunos escolheram outro caminho.',940,fSerif,46)),WH,t,3.7,'ghost'); c.restore(); }
-  const sw=seg(t,4.7,5.9); if(sw>0&&sw<1){ c.save(); c.beginPath(); c.rect(0,980,W,490); c.clip(); c.globalCompositeOperation='lighter'; const x=-300+sw*(W+600), g=c.createLinearGradient(x-160,0,x+160,0); g.addColorStop(0,'rgba(255,170,90,0)'); g.addColorStop(.5,'rgba(255,190,120,.42)'); g.addColorStop(1,'rgba(255,170,90,0)'); c.fillStyle=g; c.translate(x,1225); c.rotate(-.35); c.fillRect(-160,-500,320,1000); c.restore(); }
-  { const g=c.createLinearGradient(0,1640,0,1800); g.addColorStop(0,'rgba(0,0,0,0)'); g.addColorStop(1,'rgba(0,0,0,1)'); c.fillStyle=g; c.fillRect(0,1640,W,H-1640); }
+  const a3=eo(seg(t,3.8,4.4))*(1-eo(seg(t,7.0,7.6))); if(a3>0){ c.save(); c.globalAlpha*=a3; const g=c.createLinearGradient(0,470,0,760); g.addColorStop(0,'rgba(0,0,0,0)'); g.addColorStop(.45,'rgba(0,0,0,.72)'); g.addColorStop(1,'rgba(0,0,0,0)'); c.fillStyle=g; c.fillRect(0,470,W,290);
+    c.shadowColor='rgba(0,0,0,.9)'; c.shadowBlur=20*Q; txt(c,'Nossos alunos escolheram',540,585,fSerif(62),WH,'center'); txt(c,'outro caminho.',540,660,fSerif(62),O,'center'); c.restore(); }
+  const sw=seg(t,7.6,8.8); if(sw>0&&sw<1){ c.save(); c.beginPath(); c.rect(0,1060,W,520); c.clip(); c.globalCompositeOperation='lighter'; const x=-300+sw*(W+600), g=c.createLinearGradient(x-160,0,x+160,0); g.addColorStop(0,'rgba(255,170,90,0)'); g.addColorStop(.5,'rgba(255,190,120,.42)'); g.addColorStop(1,'rgba(255,170,90,0)'); c.fillStyle=g; c.translate(x,1320); c.rotate(-.35); c.fillRect(-160,-500,320,1000); c.restore(); }
   const fb=1-eo(seg(t,0,.5)); if(fb>0){ c.fillStyle='rgba(0,0,0,'+fb+')'; c.fillRect(0,0,W,H); } }
-function corridaScene(){ const o=mkScene('cover',7.6,sceneCorrida,[[.35,'pop'],[2.6,'whoosh'],[3.2,'hit'],[3.7,'type']]); o.isFull=true; return o; }
+function corridaScene(){ const o=mkScene('cover',10.4,sceneCorrida,[[.35,'pop'],[2.6,'whoosh'],[3.2,'hit'],[3.7,'type']]); o.isFull=true; return o; }
 /* story da meta (estático, mesma linguagem da cena) */
 function storyMeta(){ const [c,g]=newStory(), N=metaMin(), F=metaFmt(N), cx=540, cy=1080, R=270, dt=(days[curDay]&&days[curDay].date)||'';
   txt(g,curDay==='sab'?'ESTA SEMANA, NOSSOS ALUNOS':'HOJE, NOSSOS ALUNOS',540,620,fBold(34),'#FFFFFF','center',8);

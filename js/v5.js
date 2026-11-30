@@ -14,12 +14,12 @@ const parcialOn=()=>!$('parcial')||$('parcial').checked;
 const sfxDay=()=>V5()?'v5':curDay;
 
 /* ---------- dados da parcial (só leitura) ---------- */
-function computeParcial(){ const dayTotals=[0,0,0], list=[]; let ops=0;
-  roster.forEach(r=>{ const dd=PDAYS.map((d,k)=>{ const e=days[d]&&days[d].entries[r.id], on=!!(e&&e.on), v=on?(+e.value||0):0; if(on&&v>0){ dayTotals[k]+=v; ops++; }
+function computeParcial(){ const dayTotals=[0,0,0], list=[]; let ops=0, simTotal=0;
+  roster.forEach(r=>{ const dd=PDAYS.map((d,k)=>{ const e=days[d]&&days[d].entries[r.id], on=!!(e&&e.on), v=on?(+e.value||0):0; if(on&&v>0){ if(e.sim) simTotal+=v; else { dayTotals[k]+=v; ops++; } }
       return {d,on,sim:!!(on&&e.sim),value:v,fx:e&&e.fx!=null?e.fx:.8,fy:e&&e.fy!=null?e.fy:.66,print:on?printSrc(d,r.id,e):null}; });
-    if(dd.some(x=>x.on)) list.push({...r,sim:dd.some(x=>x.sim),avatar:avatarSrc(r),days:dd,total:dd.reduce((a,x)=>a+x.value,0)}); });
+    if(dd.some(x=>x.on)) list.push({...r,sim:dd.some(x=>x.sim),avatar:avatarSrc(r),days:dd,total:dd.reduce((a,x)=>a+x.value,0),realTotal:dd.reduce((a,x)=>a+(x.sim?0:x.value),0)}); });
   list.sort((a,b)=>b.total-a.total);
-  return {list,dayTotals,ops,total:dayTotals.reduce((a,b)=>a+b,0),dates:PDAYS.map(d=>shortDate(days[d].date)),range:shortDate(days.seg.date)+' a '+shortDate(days.qua.date)}; }
+  return {list,dayTotals,ops,simTotal,total:dayTotals.reduce((a,b)=>a+b,0),dates:PDAYS.map(d=>shortDate(days[d].date)),range:shortDate(days.seg.date)+' a '+shortDate(days.qua.date)}; }
 async function prepareParcial(){ PZ=computeParcial(); await Promise.all(PZ.list.map(async s=>{ s._a=await getImg(s.avatar,420); s._at=tiny(s._a,10); s._ab=tiny(s._a,24); s._ag=s._a;
   await Promise.all(s.days.map(async x=>{ x._p=x.on&&x.print?await getImg(x.print,1100):null; })); })); }
 
@@ -159,7 +159,7 @@ function outW(c,o){ const R=WK.rank, n=Math.min(R.length,15), tot=WK.total;
 function buildParcial(){ if(!PZ||!PZ.list.length) return [];
   const sc=[mkScene('cover',4.8,coverP,[[.05,'type'],[.25,'whoosh'],[.4,'whoosh'],[.55,'whoosh'],[1.1,'swish'],[1.6,'pop'],[1.9,'type']]),
     mkScene('hl',4.8,hlP,[[.25,'whoosh'],[1.0,'pop'],[1.25,'pop'],[1.5,'pop'],[2.2,'cash'],[2.3,'swish']])];
-  let prev=0; PZ.list.forEach((s,i)=>{ const p0=prev; const run=u=>p0+s.total*eo(seg(u,2.0,2.6)); sc.push(mkScene('student',4.8,(c,u)=>studentP(c,i,u,run),[[.15,'swish'],[.3,'whoosh'],[.45,'whoosh'],[.6,'whoosh'],[.95,'pop'],[1.35,'pop'],[1.75,'pop'],[2.6,'cash']])); prev+=s.total; });
+  let prev=0; PZ.list.forEach((s,i)=>{ const p0=prev; const run=u=>p0+s.realTotal*eo(seg(u,2.0,2.6)); sc.push(mkScene('student',4.8,(c,u)=>studentP(c,i,u,run),[[.15,'swish'],[.3,'whoosh'],[.45,'whoosh'],[.6,'whoosh'],[.95,'pop'],[1.35,'pop'],[1.75,'pop'],[2.6,'cash']])); prev+=s.realTotal; });
   sc.push(outScene('out',5.0,outP,[[.05,'type'],[.5,'swish'],[.65,'swish'],[.8,'swish'],[1.4,'type']])); return sc; }
 function buildWeek5(){ if(!WK||!WK.rank.length) return [];
   const sc=[mkScene('cover',5.0,coverW,[[.05,'type']].concat([0,1,2,3,4].map(j=>[.25+j*.12,'whoosh'])).concat([[1.1,'swish'],[1.6,'pop'],[1.9,'type']])),

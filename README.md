@@ -94,3 +94,8 @@ O app busca a versão mais nova sempre que abre com internet. Ao publicar uma mu
 - Informativo do Radar: uma notícia por vez, com o resumo, ~3,4 s cada.
 - Cena "Fuja da corrida de ratos" (assets/corrida.jpg) antes da logo: a corrida em preto e branco vira cor no executivo que segue outro caminho. Pode ser desligada.
 - v5.9.1: o campo da meta foi para o topo da lista de alunos de cada dia, em destaque.
+
+## v5.10.0
+- Conta simulada fora dos totais: "Turma hoje", parcial, semana, painel, Stories e legenda somam só conta real; a simulada aparece num selo à parte ("+R$ X em conta simulada · fora do total").
+- Painel sem a coluna ATIVO (nome grande + resultado).
+- Imagem "Fuja da corrida de ratos" atualizada (WENDELL), mostrada inteira, com o final por mais tempo (cena de 10,4 s).

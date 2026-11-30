@@ -19,7 +19,7 @@ const BIO=['👉 Quer conhecer a mentoria do @trader_wendellguimaraes? O link do
 const DISC='Resultados individuais. Não representam promessa ou garantia de ganhos.';
 const pickV=(arr,seed)=>arr[((seed%arr.length)+arr.length)%arr.length];
 const handleOf=s=>s.handle&&s.handle.length>1?s.handle:'';
-function simLine(){ const L=MODE==='parcial'?(PZ&&PZ.list||[]):MODE==='week'?(WK&&WK.rank||[]):(S||[]); return L.some(s=>s&&s.sim)?['🎯 Quem está marcado como conta simulada está na fase de aprendizado, operando no simulador antes da conta real.','']:[]; }
+function simLine(){ const L=MODE==='parcial'?(PZ&&PZ.list||[]):MODE==='week'?(WK&&WK.rank||[]):(S||[]); const v=typeof simTotalNow==='function'?simTotalNow():0; return L.some(s=>s&&s.sim)?['🎯 Quem está marcado como conta simulada está na fase de aprendizado, operando no simulador antes da conta real.'+(v>0?' Esses resultados (+'+brl(v)+') ficam fora do total da turma.':''),'']:[]; }
 const who=s=>(handleOf(s)?s.name+' ('+handleOf(s)+')':s.name)+(s.sim?' · conta simulada':'');
 function dayTotal(d){ if(!days[d]) return 0; let t=0; roster.forEach(r=>{ const e=days[d].entries[r.id]; if(e&&e.on&&e.value>0) t+=e.value; }); return t; }
 function captionSeed(variant){ const dt=parseDate(days[curDay]&&days[curDay].date); return (dt?Math.floor(dt.getTime()/864e5):0)+variant; }
@@ -51,10 +51,10 @@ function buildCaption(variant=0){
     L.push(''); L.push(...simLine(),DISC); L.push(''); L.push(CAPTION_TAGS);
     return L.join('\n'); }
   if(!S.length) return '';
-  const T=DAY_TXT[curDay]||DAY_TXT.seg, total=S.reduce((a,s)=>a+s.value,0), top=S[0], rest=S.slice(1);
+  const T=DAY_TXT[curDay]||DAY_TXT.seg, total=S.reduce((a,s)=>a+(s.sim?0:s.value),0), top=S[0], rest=S.slice(1);
   const k=WEEK.indexOf(curDay), prev=k>0?dayTotal(WEEK[k-1]):0, L=[];
   L.push(pickV(T.hooks,seed)); L.push('');
-  L.push(S.length>1?`Hoje, ${T.nome.toLowerCase()}, ${S.length} alunos fecharam o dia no positivo, somando ${brl(total)}.`:`Hoje, ${T.nome.toLowerCase()}, mais um aluno fechou o dia no positivo.`);
+  const nr=S.filter(s=>!s.sim).length, ns=S.length-nr; L.push(S.length>1?`Hoje, ${T.nome.toLowerCase()}, ${S.length} alunos fecharam o dia no positivo`+(ns?`: ${nr} em conta real, somando ${brl(total)}, e ${ns} em conta simulada.`:`, somando ${brl(total)}.`):`Hoje, ${T.nome.toLowerCase()}, mais um aluno fechou o dia no positivo.`);
   L.push(`🏆 Destaque do dia: ${who(top)} com +${brl(top.value)}. Parabéns!`);
   if(rest.length){ const tags=rest.map(s=>handleOf(s)||s.name); L.push('Também no verde: '+tags.join(', ')+'.'); }
   if(prev>0&&total>prev) L.push(`O resultado da turma veio ${Math.round((total/prev-1)*100)}% acima de ontem.`);

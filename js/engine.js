@@ -738,7 +738,12 @@ function sceneRank(c,o,page){ weekTitle(c,o,'O ranking','DA SEMANA');
    ===================================================================== */
 let OUTB=.5;
 const outCE=()=>4*OUTB;                                   // o contador termina no tempo 1 do 2º compasso
-const outTotal=()=>S.reduce((a,s)=>a+s.value,0);
+const outTotal=()=>S.reduce((a,s)=>a+(s.sim?0:s.value),0);
+/* conta simulada fica fora do total: soma à parte, mostrada num selo próprio */
+function simTotalNow(){ if(MODE==='parcial') return (PZ&&PZ.simTotal)||0; if(MODE==='week') return (WK&&WK.simTotal)||0; return (S||[]).reduce((a,s)=>a+(s.sim?s.value:0),0); }
+function simTotalNote(c,cy,a){ const v=simTotalNow(); if(!(v>0)||!(a>0)) return; const t1='+'+brl(v)+' em conta simulada', t2='fora do total', f1=fBlack(28), f2=fBold(18), w=Math.max(tw(c,t1,f1),tw(c,t2.toUpperCase(),f2,3))+120, h=86;
+  c.save(); c.globalAlpha*=Math.min(1,a); c.translate(540,cy); const z=.85+.15*Math.min(1,a); c.scale(z,z); shadowOn(c,30,10,.45); rr(c,-w/2,-h/2,w,h,22); c.fillStyle='rgba(14,14,16,.95)'; c.fill(); shadowOff(c); c.strokeStyle=SIMC; c.lineWidth=2.5; rr(c,-w/2,-h/2,w,h,22); c.stroke();
+  simIcon(c,-w/2+40,-10,12); txt(c,t1,-w/2+66,-12,f1,'#FFFFFF','left'); txt(c,t2.toUpperCase(),-w/2+66,22,f2,SIMC,'left',3); c.restore(); }
 const outCount=(o,tot)=>tot*eo(seg(o,outCE()-1.2*OUTB*2,outCE()));
 function outHandle(c,o,y,col){ reveal(c,HANDLE,540,y,fMed(28),col,o,outCE()+.2,{mode:'type',dur:.6}); }
 function gridOf(n,x,y,w,h,aspect=.8){ const cols=Math.max(1,Math.ceil(Math.sqrt(n*w/h*aspect))), rows=Math.ceil(n/cols), cw=w/cols, ch=h/rows; return {cols,rows,cw,ch,cell:k=>({x:x+(k%cols)*cw+cw/2+(Math.floor(k/cols)===rows-1?(cols-(n-(rows-1)*cols))*cw/2:0),y:y+Math.floor(k/cols)*ch+ch/2})}; }
@@ -903,7 +908,7 @@ function buildScenesBase(){
     sc.push(outScene('weekout',6.0,sceneWeekOut,OUT_CUES.sab)); return sc; }
   if(!S.length) return [];
   const sc=[mkScene('cover',4.6,sceneCover,COVER_CUES[curDay]||[]),mkScene('hl',4.0,sceneHL,HL_CUES[curDay]||HL_CUES.seg)];
-  let prev=0; S.forEach((s,i)=>{ const p0=prev; const run=u=>p0+s.value*eo(seg(u,1.0,2.0)); sc.push(mkScene('student',4.8,(c,u)=>{ sceneStudent(c,i,u,run); if(s.sim) simPill(c,540,1192,eo(seg(u,1.95,2.3))); },STUDENT_CUES[curDay]||STUDENT_CUES.seg)); prev+=s.value; });
+  let prev=0; S.forEach((s,i)=>{ const p0=prev; const rv=s.sim?0:s.value, run=u=>p0+rv*eo(seg(u,1.0,2.0)); sc.push(mkScene('student',4.8,(c,u)=>{ sceneStudent(c,i,u,run); if(s.sim) simPill(c,540,1192,eo(seg(u,1.95,2.3))); },STUDENT_CUES[curDay]||STUDENT_CUES.seg)); prev+=s.sim?0:s.value; });
   sc.push(outScene('out',5.0,sceneOut,OUT_CUES[curDay]||OUT_CUES.seg)); return sc;
 }
 function musicPlan(){ useDay(curDay); let t=0; return {bpm:D.bpm||100,sections:SCENES.map(sc=>{ const o={t0:t,t1:t+sc.dur,kind:sc.kind}; t+=sc.dur; return o; })}; }
@@ -918,7 +923,7 @@ function draw(t){
   if(sc.isOutro||sc.isFull){ const a=k>0?eo(Math.min(1,local/.45)):1; if(a<1){ ctx.save(); SCENES[k-1].render(ctx,SCENES[k-1].dur); ctx.restore(); ctx.setTransform(Q,0,0,Q,0,0); }
     ctx.save(); ctx.globalAlpha=a; const z=1+.08*(1-a); ctx.translate(540,960); ctx.scale(z,z); ctx.translate(-540,-960); sc.render(ctx,local); ctx.restore(); ctx.setTransform(Q,0,0,Q,0,0); ctx.globalAlpha=1; return guides(); }
   if(k>0&&local<TR){ const pv=SCENES[k-1]; renderTo(sA,pv,pv.dur); renderTo(sB,sc,local); ctx.setTransform(Q,0,0,Q,0,0); if(V5()) trans5(local/TR); else transition(local/TR); }
-  else { ctx.save(); sc.render(ctx,local); ctx.restore(); }
+  else { ctx.save(); sc.render(ctx,local); ctx.restore(); if(sc.kind==='out'||sc.kind==='weekout'){ ctx.setTransform(Q,0,0,Q,0,0); simTotalNote(ctx,1405,eo(seg(local,sc.dur*.55,sc.dur*.55+.4))); } }
   ctx.setTransform(Q,0,0,Q,0,0); ctx.globalAlpha=1;
   txt(ctx,'Resultados individuais. Não representam promessa ou garantia de ganhos.',540,1484,fMed(20),P.disc,'center');
   grain(ctx,t); guides();
@@ -928,14 +933,14 @@ function guides(){ if(exporting||!$('guides')||!$('guides').checked) return; ctx
 
 /* ---------- preparar dados do vídeo ---------- */
 function computeWeek(){
-  const sab=parseDate(days.sab.date); const dayTotals=[], dates=[], incl=[]; let ops=0;
+  const sab=parseDate(days.sab.date); const dayTotals=[], dates=[], incl=[]; let ops=0, simTotal=0, simOps=0;
   const per={}; roster.forEach(r=>per[r.id]={...r,total:0,sim:false,days:[false,false,false,false,false]});
   WEEK.forEach((d,k)=>{ const dd=parseDate(days[d].date); const ok=!sab||!dd||((sab-dd)/864e5>=0&&(sab-dd)/864e5<=6); incl.push(ok); dates.push(shortDate(days[d].date)); let tot=0;
-    if(ok) roster.forEach(r=>{ const e=days[d].entries[r.id]; if(e&&e.on&&e.value>0){ per[r.id].total+=e.value; per[r.id].days[k]=true; if(e.sim) per[r.id].sim=true; tot+=e.value; ops++; } });
+    if(ok) roster.forEach(r=>{ const e=days[d].entries[r.id]; if(e&&e.on&&e.value>0){ per[r.id].total+=e.value; per[r.id].days[k]=true; if(e.sim){ per[r.id].sim=true; simTotal+=e.value; simOps++; } else { per[r.id].real=(per[r.id].real||0)+e.value; tot+=e.value; ops++; } } });
     dayTotals.push(tot); });
   const rank=Object.values(per).filter(x=>x.total>0).sort((a,b)=>b.total-a.total);
   const first=WEEK.find((d,k)=>incl[k]&&dayTotals[k]>0)||'seg', last=[...WEEK].reverse().find((d,k)=>incl[4-k]&&dayTotals[4-k]>0)||'sex';
-  return {dayTotals,dates,incl,ops,rank,total:dayTotals.reduce((a,b)=>a+b,0),range:shortDate(days[first].date)+' a '+shortDate(days[last].date)};
+  return {dayTotals,dates,incl,ops,simTotal,simOps,rank,total:dayTotals.reduce((a,b)=>a+b,0),range:shortDate(days[first].date)+' a '+shortDate(days[last].date)};
 }
 async function prepare(){
   MODE=curDay==='sab'?'week':(curDay==='qua'&&parcialOn())?'parcial':'day';
