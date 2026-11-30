@@ -156,3 +156,10 @@ button:disabled{opacity:.4;cursor:default}
 .newsPick label{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line);border-radius:10px;cursor:pointer;font-size:15px;line-height:1.35}
 .newsPick input{margin-top:3px;accent-color:var(--accent);width:20px;height:20px;flex:none}
 .newsPick b{display:block;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);margin-bottom:2px}
+.simchk{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:-2px 0 4px;font-size:15px}
+.simchk input{accent-color:#FFB27A;width:20px;height:20px}
+.simchk small{flex-basis:100%;color:var(--muted,#9C9893);font-size:13px;padding-left:28px}
+.quaMode{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px}
+.quaMode span{font-size:14px;color:var(--muted,#9C9893);margin-right:2px}
+.quaMode button{min-height:44px;padding:8px 14px;border-radius:999px;border:1px solid var(--line,#333);background:transparent;color:inherit;font:inherit;font-size:14px;cursor:pointer}
+.quaMode button[aria-pressed="true"]{background:var(--accent,#FF6A13);border-color:var(--accent,#FF6A13);color:#000;font-weight:700}

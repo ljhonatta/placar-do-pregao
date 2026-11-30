@@ -1,6 +1,6 @@
 /* Placar do Pregão — estado, painel, salvamento no aparelho, exportação e atualização do app. */
 'use strict';
-const APP_VERSION='5.7.0';
+const APP_VERSION='5.8.0';
 try{ document.getElementById('ver').textContent='v'+APP_VERSION; }catch(e){}
 
 /* ---------- turma padrão ---------- */
@@ -189,7 +189,8 @@ function renderTabs(){ const T=$('tabs'); T.innerHTML=''; const tk=todayInfo().k
     const has=d!=='sab'&&Object.values(days[d].entries).some(e=>e.on);
     b.innerHTML=`${THEMES[d].tab}<small>${days[d].key===tk?'HOJE':shortDate(days[d].date)}</small>${has?'<i class="dot"></i>':''}`;
     b.onclick=()=>{ if(busy) return; curDay=d; renderAll(); preview(); }; T.appendChild(b); }); }
-function renderAll(){ renderWeekNav(); renderTabs(); if(typeof mktFill==='function'&&$('mHead')) mktFill(); if(typeof newsFill==='function') newsFill(); const wk=curDay==='sab'; $('dayPanel').hidden=wk; $('weekPanel').hidden=!wk;
+function quaModeUI(){ const b=$('quaMode'); if(!b) return; b.hidden=curDay!=='qua'; b.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String((x.dataset.v==='1')===$('parcial').checked))); }
+function renderAll(){ renderWeekNav(); renderTabs(); quaModeUI(); if(typeof mktFill==='function'&&$('mHead')) mktFill(); if(typeof newsFill==='function') newsFill(); const wk=curDay==='sab'; $('dayPanel').hidden=wk; $('weekPanel').hidden=!wk;
   $('panelTitle').textContent=wk?'Resultado da semana':(THEMES[curDay].label.charAt(0)+THEMES[curDay].label.slice(1).toLowerCase()+' · '+days[curDay].date);
   if(wk) renderWeek(); else renderList(); }
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -204,6 +205,7 @@ function renderList(){
     const row=document.createElement('div'); row.className='row'+(e.on?' on':''); row.dataset.id=r.id;
     row.innerHTML=`<div class="head"><img class="thumb" alt="" ${av?'':'hidden'}><div class="id"><input type="text" class="nm-in" aria-label="Nome do aluno" autocomplete="off"><input type="text" class="hd-in" aria-label="Instagram" placeholder="@instagram" autocomplete="off" autocapitalize="off"></div><label class="chk"><input type="checkbox" class="on-in" ${e.on?'checked':''}> Operou hoje</label></div>
       <div class="field"><label for="v-${r.id}">Resultado do dia (R$)</label><input type="text" class="val-in" inputmode="decimal" id="v-${r.id}" placeholder="0,00" autocomplete="off"></div>
+      <label class="chk simchk"><input type="checkbox" class="sim-in" ${e.sim?'checked':''}> <span>Conta simulada</span> <small>só marque se o aluno ainda opera no simulador</small></label>
       <div class="files"><label class="btn${ps?'':' need'}">${ps?'✓ Trocar print':'Enviar print'}<input type="file" accept="image/*" class="fp" hidden></label><label class="btn">${r.avatarKey||r.avatar?'Trocar foto':'Enviar foto'}<input type="file" accept="image/*" class="fa" hidden></label><button type="button" class="rm">Remover da turma</button></div>
       ${ps?`<div class="focus"><span class="flab">Toque no valor do <b>Res. do Dia</b> pra marcar o zoom e ler o número · <button type="button" class="link readv">Ler valor do print</button></span><p class="ocrmsg" aria-live="polite" hidden></p><div class="fbox"><img alt="Print de ${esc(r.name)}: toque no resultado"><span class="mark" style="left:${e.fx*100}%;top:${e.fy*100}%"></span></div></div>`:''}`;
     L.appendChild(row);
@@ -215,6 +217,7 @@ function renderList(){
     q('.hd-in').addEventListener('input',ev=>{ r.handle=ev.target.value; save(); });
     q('.val-in').addEventListener('input',ev=>{ e.value=parseBR(ev.target.value); if(e.value>0&&!e.on){ e.on=true; q('.on-in').checked=true; row.classList.add('on'); renderTabs(); } save(); });
     q('.val-in').addEventListener('change',ev=>{ ev.target.value=brlInput(e.value); preview(); });
+    q('.sim-in').addEventListener('change',ev=>{ e.sim=ev.target.checked; if(!e.sim) delete e.sim; save(); preview(r.id); status(r.name+(ev.target.checked?' marcado como conta simulada neste dia.':' volta a aparecer como conta real.')); });
     q('.on-in').addEventListener('change',ev=>{ e.on=ev.target.checked; row.classList.toggle('on',e.on); save(); renderTabs(); preview(); });
     if(ps) q('.readv').addEventListener('click',async()=>{ const im=q('.fbox img'), pk=e.printKey; rmsg(r,'Lendo o valor no print de '+r.name+'…'); try{ if(!im.complete) await im.decode(); const rd=await readPrint(im,m=>rmsg(r,m)); if(e.printKey!==pk) return;
       if(rd&&rd.value>0){ e.value=rd.value; if(rd.fx!=null){ e.fx=rd.fx; e.fy=rd.fy; } e.on=true; save(); renderList(); preview(r.id); rmsg(r,'Valor lido no '+rd.src+' de '+r.name+': '+brl(rd.value)+'. Confira no campo.'); }
@@ -298,7 +301,8 @@ $('stories').onclick=async()=>{ if(busy) return; status('Montando os stories…'
   status('Stories prontos: salve no celular e poste na ordem (a turma primeiro, depois cada aluno).'); };
 $('shareS').onclick=async()=>{ const files=lastStories.map(s=>new File([s.blob],s.name,{type:'image/png'})); try{ await navigator.share({files,title:'Stories · Trader School'}); }catch(e){ if(e&&e.name!=='AbortError') status('Não deu pra compartilhar. Use "Baixar todos".',true); } };
 $('dlS').onclick=async()=>{ for(const s of lastStories){ downloadBlob(s.blob,s.name); await sleep(350); } status('Downloads iniciados: '+lastStories.length+' imagens.'); };
-$('parcial').onchange=()=>{ try{ localStorage.setItem('placar:parcial',$('parcial').checked?'1':'0'); }catch(e){} stopSound(); preview(); };
+$('parcial').onchange=()=>{ try{ localStorage.setItem('placar:parcial',$('parcial').checked?'1':'0'); }catch(e){} quaModeUI(); stopSound(); preview(); };
+$('quaMode').querySelectorAll('button').forEach(x=>x.onclick=()=>{ if(busy) return; $('parcial').checked=x.dataset.v==='1'; $('parcial').onchange(); status(x.dataset.v==='1'?'Vídeo de quarta: parcial com segunda, terça e quarta.':'Vídeo de quarta: só o resultado de hoje.'); });
 /* áudio: Música + efeitos · Só efeitos · Sem som (salvo no aparelho) */
 function applyAudioMode(m){ const ok=['music','track','trackOnly','sfx','none']; audioMode=ok.includes(m)?m:'music'; if((audioMode==='track'||audioMode==='trackOnly')&&!TRACK) audioMode='music';
   document.querySelectorAll('input[name=amode]').forEach(r=>r.checked=r.value===audioMode); const vol=audioMode==='music'||audioMode==='track'||audioMode==='trackOnly'; $('musicVol').disabled=!vol; $('musicSeed').disabled=audioMode!=='music'; $('musicVolLbl').classList.toggle('off',!vol);

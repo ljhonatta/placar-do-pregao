@@ -29,7 +29,7 @@ const newsOn=()=>(!$('newsOn')||$('newsOn').checked)&&newsOf().list.length>0;
 function sceneNews(c,t){ const N=newsOf(), list=N.list.slice(0,3), turn=4.4, k2=eo(seg(t,turn,turn+.7));
   terminalBg(c,t,[[AIIMG.bear||AIIMG.bg,.38*(1-k2)],[AIIMG.bull||AIIMG.bg,.5*k2]]);
   const items=(N.tape&&N.tape.length?N.tape:[]).concat([['RADAR DO MERCADO',null],['TRADER SCHOOL ▲',true]]);
-  c.save(); c.globalAlpha*=eo(seg(t,0,.4)); tape(c,t,410,items); c.restore();
+  c.save(); c.globalAlpha*=eo(seg(t,0,.4)); tickerTape(c,t,410,items); c.restore();
   const sub=MODE==='week'?'a semana no mercado':MODE==='parcial'?'o mercado nesta semana':THEMES[curDay].label.toLowerCase()+' · '+(days[curDay]?days[curDay].date:'');
   /* fase 1: as manchetes */
   const fade=1-k2*.85; c.save(); c.globalAlpha*=fade; c.translate(0,-k2*60);

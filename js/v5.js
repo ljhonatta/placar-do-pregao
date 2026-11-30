@@ -16,8 +16,8 @@ const sfxDay=()=>V5()?'v5':curDay;
 /* ---------- dados da parcial (só leitura) ---------- */
 function computeParcial(){ const dayTotals=[0,0,0], list=[]; let ops=0;
   roster.forEach(r=>{ const dd=PDAYS.map((d,k)=>{ const e=days[d]&&days[d].entries[r.id], on=!!(e&&e.on), v=on?(+e.value||0):0; if(on&&v>0){ dayTotals[k]+=v; ops++; }
-      return {d,on,value:v,fx:e&&e.fx!=null?e.fx:.8,fy:e&&e.fy!=null?e.fy:.66,print:on?printSrc(d,r.id,e):null}; });
-    if(dd.some(x=>x.on)) list.push({...r,avatar:avatarSrc(r),days:dd,total:dd.reduce((a,x)=>a+x.value,0)}); });
+      return {d,on,sim:!!(on&&e.sim),value:v,fx:e&&e.fx!=null?e.fx:.8,fy:e&&e.fy!=null?e.fy:.66,print:on?printSrc(d,r.id,e):null}; });
+    if(dd.some(x=>x.on)) list.push({...r,sim:dd.some(x=>x.sim),avatar:avatarSrc(r),days:dd,total:dd.reduce((a,x)=>a+x.value,0)}); });
   list.sort((a,b)=>b.total-a.total);
   return {list,dayTotals,ops,total:dayTotals.reduce((a,b)=>a+b,0),dates:PDAYS.map(d=>shortDate(days[d].date)),range:shortDate(days.seg.date)+' a '+shortDate(days.qua.date)}; }
 async function prepareParcial(){ PZ=computeParcial(); await Promise.all(PZ.list.map(async s=>{ s._a=await getImg(s.avatar,420); s._at=tiny(s._a,10); s._ab=tiny(s._a,24); s._ag=s._a;
@@ -84,7 +84,8 @@ function hlP(c,t){ const s=PZ.list[0];
     rr(g,40,h-112,w-80,80,20); g.fillStyle=O; g.fill(); txt(g,'TOTAL',70,h-72,fBold(22),K,'left',4); const tv='+'+brl(s.total*eo(seg(t,1.2,2.2))); txt(g,tv,w-70,h-72,fBlack(fitF(g,'+'+brl(s.total),w-240,fBlack,42)),K,'right'); },
     {scale:.9+.1*k,alpha:Math.min(1,k*1.5),glow:.7*k});
   sparkle(c,880,560,22,eo(seg(t,1.1,1.5)),O); sparkle(c,200,1180,14,eo(seg(t,1.3,1.7)),WH); plus(c,180,620,14,eo(seg(t,1.2,1.6)),WH);
-  soft(c,'Parabéns!',540,1346,fSerif(60),WH,t,2.2,'rise'); }
+  if(s.sim) simPill(c,540,1284,eo(seg(t,2.0,2.35)),.9);
+  soft(c,'Parabéns!',540,1346+(s.sim?30:0),fSerif(60),WH,t,2.2,'rise'); }
 function studentP(c,i,u,run){ const s=PZ.list[i], n=PZ.list.length;
   soft(c,i===0?'O destaque,':D5.open[(i-1)%D5.open.length],540,410,fSerif(42),O,u,.05,'ghost');
   const nm=s.name.toUpperCase(), nf=fBlack(fitF(c,nm,720,fBlack,78)), hasH=s.handle&&s.handle.length>1, gw=Math.max(tw(c,nm,nf),hasH?tw(c,s.handle,fMed(24))+30:0), ar=60, gx=540-(ar*2+26+gw)/2, ax=gx+ar, ay=hasH?500:486, tx0=gx+ar*2+26;
@@ -92,7 +93,8 @@ function studentP(c,i,u,run){ const s=PZ.list[i], n=PZ.list.length;
   soft(c,nm,tx0,hasH?474:486,nf,WH,u,.15,'rise',{big:true,align:'left'});
   if(hasH) tagBox(c,s.handle,tx0,540,fMed(24),u,.4,O,K,'left');
   [[0,205,.5],[2,875,-.5],[1,540,0]].forEach(([j,x,ry])=>{ const k=eo(seg(u,.3+j*.15,1.0+j*.15)), f=Math.sin(Math.PI*seg(u,.95+j*.4,1.45+j*.4)), fl=Math.sin(u*1.3+j)*4*k;
-    card3D(c,'sp'+j,290,440,x,850+(1-k)*120+fl,ry+(1-k)*1.4*(j===2?1:-1),panelDay(s,j,u,i),{scale:(j===1?1.06:.94)*(.82+.18*k)+.05*f,alpha:k,glow:f*.9}); });
+    card3D(c,'sp'+j,290,440,x,850+(1-k)*120+fl,ry+(1-k)*1.4*(j===2?1:-1),((fn,x)=>(g,w,h)=>{ fn(g,w,h); if(x.sim) simTag(g,w/2,h-112,'center',15); })(panelDay(s,j,u,i),s.days[j]),{scale:(j===1?1.06:.94)*(.82+.18*k)+.05*f,alpha:k,glow:f*.9}); });
+  if(s.sim) simPill(c,540,1124,eo(seg(u,1.5,1.85)),.9);
   const kp=eo(seg(u,.6,1.1)); if(kp<=0) return; c.save(); c.globalAlpha*=kp; c.translate(0,(1-kp)*70);
   const x=90,y=1166,w=900,h=200; c.save(); shadowOn(c,50,24,.5); rr(c,x,y,w,h,26); c.fillStyle='rgba(22,22,26,.94)'; c.fill(); shadowOff(c); c.strokeStyle=O; c.lineWidth=2.5; c.stroke(); c.restore();
   txt(c,'TOTAL SEG A QUA',x+50,y+50,fBold(22),'#9C9893','left',5); const pop=1+.1*Math.sin(Math.PI*seg(u,2.6,2.9)), tv=s.total*eo(seg(u,2.0,2.6)), vf=fBlack(fitF(c,'+'+brl(s.total),500,fBlack,80));
@@ -132,14 +134,14 @@ function podiumW(c,o){ soft(c,'O pódio',540,414,fSerif(54),'#E7E5E1',o,.05,'gho
     if(h>60) txt(c,String(idx+1),cx,top+Math.min(h/2,90),fAnton(Math.min(96,h*.6)),idx===0?K:'#2A2A2E','center');
     const d=eo(seg(o,t0+.4,t0+1.0)); if(d>0){ const cw=idx===0?220:190, ch=idx===0?280:240, sc=.85+.15*d;
       card3D(c,'pw'+idx,cw,ch,cx,top-ch*sc/2-14,(1-d)*1.3*(idx===2?1:-1)+(idx===1?.18:idx===2?-.18:0),(g,w2,h2)=>{ rr(g,0,0,w2,h2,22); g.fillStyle='#FAFAF9'; g.fill(); g.save(); rr(g,0,0,w2,h2,22); g.clip(); if(s._a) cover(g,s._a,0,0,w2,h2-74); else silhouette(g,w2/2,(h2-74)/2,w2/2); g.restore();
-        txt(g,ellip(g,s.name.toUpperCase(),w2-20,fBlack(20)),w2/2,h2-50,fBlack(20),K,'center'); txt(g,'+'+brl(s.total),w2/2,h2-22,fBlack(fitF(g,'+'+brl(s.total),w2-20,fBlack,20)),O,'center'); },{scale:sc,alpha:d,floorY:top-4,glow:idx===0?d*.8:0}); } });
+        txt(g,ellip(g,s.name.toUpperCase(),w2-20,fBlack(20)),w2/2,h2-50,fBlack(20),K,'center'); if(s.sim) simTag(g,w2/2,24,'center',13); txt(g,'+'+brl(s.total),w2/2,h2-22,fBlack(fitF(g,'+'+brl(s.total),w2-20,fBlack,20)),O,'center'); },{scale:sc,alpha:d,floorY:top-4,glow:idx===0?d*.8:0}); } });
   trophy(c,540,640,.55,eo(seg(o,2.0,2.4))); sparkle(c,760,600,18,eo(seg(o,2.1,2.5)),O); sparkle(c,320,680,12,eo(seg(o,2.2,2.6)),WH); }
 function rankW(c,u,page){ soft(c,'A turma',540,414,fSerif(54),'#E7E5E1',u,.05,'ghost'); soft(c,'COMPLETA',540,486,fBlack(64),WH,u,.2,'rise',{big:true});
   const start=3+page*6, rows=WK.rank.slice(start,start+6);
   rows.forEach((s,j)=>{ const k=eo(seg(u,.4+j*.12,1.0+j*.12)), y=600+j*128, sd=j%2?1:-1;
     card3D(c,'rw'+j,900,108,540,y+54,(1-k)*1.3*sd,(g,w,h)=>{ rr(g,0,0,w,h,22); g.fillStyle='#FAFAF9'; g.fill(); txt(g,String(start+j+1)+'º',60,h/2+2,fBlack(38),O,'center');
       g.fillStyle=O; g.beginPath(); g.arc(160,h/2,40,0,7); g.fill(); avatar(g,s._a,160,h/2,37);
-      const v='+'+brl(s.total), vw=tw(g,v,fBlack(30)); txt(g,v,w-30,h/2-10,fBlack(30),K,'right'); txt(g,ellip(g,s.name.toUpperCase(),w-vw-280,fBlack(28)),220,h/2-10,fBlack(28),K,'left');
+      const v='+'+brl(s.total), vw=tw(g,v,fBlack(30)); txt(g,v,w-30,h/2-10,fBlack(30),K,'right'); { const nm=ellip(g,s.name.toUpperCase(),w-vw-(s.sim?420:280),fBlack(28)); txt(g,nm,220,h/2-10,fBlack(28),K,'left'); if(s.sim) simTag(g,232+tw(g,nm,fBlack(28)),h/2-10,'left',14); }
       s.days.forEach((on,q)=>{ rr(g,220+q*44,h/2+18,36,22,6); g.fillStyle=on?O:'#DDDAD5'; g.fill(); txt(g,THEMES[WEEK[q]].tab[0],238+q*44,h/2+30,fBold(14),on?K:'#9A9792','center'); }); },{scale:.9+.1*k,alpha:k,shadow:false}); }); }
 function outW(c,o){ const R=WK.rank, n=Math.min(R.length,15), tot=WK.total;
   soft(c,'Total da semana',540,414,fSerif(54),'#E7E5E1',o,.05,'ghost');

@@ -83,3 +83,8 @@ O app busca a versão mais nova sempre que abre com internet. Ao publicar uma mu
 ## v5.7.0
 - Efeitos sonoros reais da marca (assets/sfx): impactos (4, alternando) no corte de cada transição, caixa registradora quando o resultado aparece e notificação nos destaques. Cada som entra com o pico no momento da imagem.
 - Padrão volta a ser "Minha trilha + efeitos", agora com esses sons no lugar dos sintéticos.
+
+## v5.8.0
+- "Conta simulada" por resultado do dia: selo padrão no vídeo (cena do aluno, destaque, parcial, pódio, painel, ranking), nos Stories e na legenda. Os totais da turma seguem somando todos.
+- Quarta: escolha rápida entre "Parcial seg a qua" e "Só o resultado de hoje" ao lado do Gerar vídeo; os Stories de quarta saem com os dois.
+- Correção: o vídeo de quinta travava (conflito de nome com a faixa de cotações).

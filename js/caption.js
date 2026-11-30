@@ -19,7 +19,8 @@ const BIO=['👉 Quer conhecer a mentoria do @trader_wendellguimaraes? O link do
 const DISC='Resultados individuais. Não representam promessa ou garantia de ganhos.';
 const pickV=(arr,seed)=>arr[((seed%arr.length)+arr.length)%arr.length];
 const handleOf=s=>s.handle&&s.handle.length>1?s.handle:'';
-const who=s=>handleOf(s)?s.name+' ('+handleOf(s)+')':s.name;
+function simLine(){ const L=MODE==='parcial'?(PZ&&PZ.list||[]):MODE==='week'?(WK&&WK.rank||[]):(S||[]); return L.some(s=>s&&s.sim)?['🎯 Quem está marcado como conta simulada está na fase de aprendizado, operando no simulador antes da conta real.','']:[]; }
+const who=s=>(handleOf(s)?s.name+' ('+handleOf(s)+')':s.name)+(s.sim?' · conta simulada':'');
 function dayTotal(d){ if(!days[d]) return 0; let t=0; roster.forEach(r=>{ const e=days[d].entries[r.id]; if(e&&e.on&&e.value>0) t+=e.value; }); return t; }
 function captionSeed(variant){ const dt=parseDate(days[curDay]&&days[curDay].date); return (dt?Math.floor(dt.getTime()/864e5):0)+variant; }
 
@@ -33,7 +34,7 @@ function buildCaption(variant=0){
     const rest=PZ.list.slice(1).map(s=>handleOf(s)||s.name); if(rest.length) L.push('Também no verde: '+rest.join(', ')+'.');
     if(all3.length>1) L.push(`${all3.length} alunos ficaram no verde nos três dias: constância é o nome do jogo.`);
     L.push(''); L.push('E no sábado tem o fechamento da semana com a turma completa.');
-    L.push(''); L.push(pickV(CTA,seed)); L.push(pickV(BIO,seed+1)); L.push(''); L.push(DISC); L.push(''); L.push(CAPTION_TAGS); return L.join('\n'); }
+    L.push(''); L.push(pickV(CTA,seed)); L.push(pickV(BIO,seed+1)); L.push(''); L.push(...simLine(),DISC); L.push(''); L.push(CAPTION_TAGS); return L.join('\n'); }
   if(curDay==='sab'){ if(!WK||!WK.rank.length) return '';
     const best=WK.dayTotals.indexOf(Math.max(...WK.dayTotals)), top=WK.rank.slice(0,3), daysOn=WK.dayTotals.filter(v=>v>0).length;
     const all=WK.rank.filter(s=>s.days.filter(Boolean).length===daysOn&&daysOn>1);
@@ -47,7 +48,7 @@ function buildCaption(variant=0){
     if(all.length) { L.push(''); L.push('Constância: '+all.map(s=>handleOf(s)||s.name).join(', ')+(all.length>1?' estiveram no verde em todos os dias operados.':' esteve no verde em todos os dias operados.')); }
     L.push(''); L.push('Uma turma, um propósito, um resultado. Isso é disciplina com estratégia.');
     L.push(''); L.push(pickV(CTA,seed)); L.push(pickV(BIO,seed+1));
-    L.push(''); L.push(DISC); L.push(''); L.push(CAPTION_TAGS);
+    L.push(''); L.push(...simLine(),DISC); L.push(''); L.push(CAPTION_TAGS);
     return L.join('\n'); }
   if(!S.length) return '';
   const T=DAY_TXT[curDay]||DAY_TXT.seg, total=S.reduce((a,s)=>a+s.value,0), top=S[0], rest=S.slice(1);
@@ -60,5 +61,5 @@ function buildCaption(variant=0){
   else if(k>0&&days[WEEK[k-1]]){ const streak=S.filter(s=>{ const e=days[WEEK[k-1]].entries[s.id]; return e&&e.on&&e.value>0; }); if(streak.length>1) L.push(`${streak.length} alunos repetiram o verde de ontem: constância é o nome do jogo.`); }
   L.push(''); L.push(pickV(T.msg,seed));
   L.push(''); L.push(pickV(CTA,seed)); L.push(pickV(BIO,seed+1));
-  L.push(''); L.push(DISC); L.push(''); L.push(CAPTION_TAGS);
+  L.push(''); L.push(...simLine(),DISC); L.push(''); L.push(CAPTION_TAGS);
   return L.join('\n'); }

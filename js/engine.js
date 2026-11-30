@@ -609,8 +609,16 @@ function fisheye(c,cx,cy,LW,LH,open,rows,t,speed=300){ if(open<=.01) return; con
     c.drawImage(FX2,u0*sw,0,Math.max(1,(u1-u0)*sw),sh,d0,cy-dh/2,d1-d0+.8,dh); }
   const vg=c.createRadialGradient(cx,cy,LW*.3,cx,cy,LW*.55); vg.addColorStop(0,'rgba(0,0,0,0)'); vg.addColorStop(1,'rgba(0,0,0,.55)'); c.fillStyle=vg; c.fillRect(cx-LW/2,cy-LH/2,LW,LH); c.restore();
   c.save(); c.globalAlpha*=open; c.strokeStyle=O; c.lineWidth=6; c.shadowColor=O; c.shadowBlur=40*Q; c.beginPath(); c.ellipse(cx,cy,LW/2,LH/2*open,0,.12*Math.PI,.88*Math.PI); c.stroke(); c.restore(); }
-function hlValue(c,s,t,t0,y,bg,fg){ const v='+'+brl(s.value); tagBox(c,v,540,y,fBlack(fitF(c,v,760,fBlack,62)),t,t0,bg,fg); }
-function hlQuote(c,t,y,col){ reveal(c,D.quote[0],540,y,fSerif(34),col,t,2.3,{mode:'ghost'}); reveal(c,D.quote[1],540,y+44,fSerif(34),col,t,2.5,{mode:'ghost'}); }
+/* ---------- conta simulada: selo padrão em todos os formatos ---------- */
+const SIMC='#FFB27A';
+function simIcon(c,x,y,r){ c.save(); c.strokeStyle=SIMC; c.lineWidth=Math.max(1.5,r*.28); c.beginPath(); c.arc(x,y,r,0,7); c.stroke(); c.fillStyle=SIMC; c.beginPath(); c.arc(x,y,r*.42,0,7); c.fill(); c.restore(); }
+function simPill(c,cx,cy,a=1,sc=1){ if(!(a>0)) return; const t='CONTA SIMULADA', f=fBold(Math.round(22*sc)), h=50*sc, w=tw(c,t,f,3)+84*sc; c.save(); c.globalAlpha*=Math.min(1,a); const z=.8+.2*Math.min(1,a); c.translate(cx,cy); c.scale(z,z);
+  shadowOn(c,24,8,.45); rr(c,-w/2,-h/2,w,h,h/2); c.fillStyle='rgba(14,14,16,.94)'; c.fill(); shadowOff(c); c.lineWidth=2.5*sc; c.strokeStyle=SIMC; rr(c,-w/2,-h/2,w,h,h/2); c.stroke();
+  simIcon(c,-w/2+32*sc,0,10*sc); txt(c,t,-w/2+54*sc,1,f,'#FFFFFF','left',3); c.restore(); }
+function simTag(c,x,y,align='left',sz=16){ const t='SIMULADA', f=fBold(sz), h=Math.round(sz*1.75), w=tw(c,t,f,2)+sz*2.6, x0=align==='right'?x-w:align==='center'?x-w/2:x;
+  c.save(); rr(c,x0,y-h/2,w,h,h/2); c.fillStyle='rgba(20,20,22,.9)'; c.fill(); c.strokeStyle=SIMC; c.lineWidth=1.6; c.stroke(); simIcon(c,x0+sz*.95,y,sz*.36); txt(c,t,x0+sz*1.7,y+1,f,SIMC,'left',2); c.restore(); return w; }
+function hlValue(c,s,t,t0,y,bg,fg){ if(s&&s.sim) simPill(c,540,y+92,eo(seg(t,t0+.45,t0+.8)),.9); const v='+'+brl(s.value); tagBox(c,v,540,y,fBlack(fitF(c,v,760,fBlack,62)),t,t0,bg,fg); }
+function hlQuote(c,t,y,col){ if(S[0]&&S[0].sim){ const q=D.quote[0]+' '+D.quote[1]; reveal(c,q,540,y+58,fSerif(fitF(c,q,900,fSerif,32)),col,t,2.3,{mode:'ghost'}); return; } reveal(c,D.quote[0],540,y,fSerif(34),col,t,2.3,{mode:'ghost'}); reveal(c,D.quote[1],540,y+44,fSerif(34),col,t,2.5,{mode:'ghost'}); }
 
 /* SEGUNDA — retrato em moldura sobre a base 3D com o nome */
 function hlSeg(c,t){ const s=S[0];
@@ -895,7 +903,7 @@ function buildScenesBase(){
     sc.push(outScene('weekout',6.0,sceneWeekOut,OUT_CUES.sab)); return sc; }
   if(!S.length) return [];
   const sc=[mkScene('cover',4.6,sceneCover,COVER_CUES[curDay]||[]),mkScene('hl',4.0,sceneHL,HL_CUES[curDay]||HL_CUES.seg)];
-  let prev=0; S.forEach((s,i)=>{ const p0=prev; const run=u=>p0+s.value*eo(seg(u,1.0,2.0)); sc.push(mkScene('student',4.8,(c,u)=>sceneStudent(c,i,u,run),STUDENT_CUES[curDay]||STUDENT_CUES.seg)); prev+=s.value; });
+  let prev=0; S.forEach((s,i)=>{ const p0=prev; const run=u=>p0+s.value*eo(seg(u,1.0,2.0)); sc.push(mkScene('student',4.8,(c,u)=>{ sceneStudent(c,i,u,run); if(s.sim) simPill(c,540,1192,eo(seg(u,1.95,2.3))); },STUDENT_CUES[curDay]||STUDENT_CUES.seg)); prev+=s.value; });
   sc.push(outScene('out',5.0,sceneOut,OUT_CUES[curDay]||OUT_CUES.seg)); return sc;
 }
 function musicPlan(){ useDay(curDay); let t=0; return {bpm:D.bpm||100,sections:SCENES.map(sc=>{ const o={t0:t,t1:t+sc.dur,kind:sc.kind}; t+=sc.dur; return o; })}; }
@@ -921,9 +929,9 @@ function guides(){ if(exporting||!$('guides')||!$('guides').checked) return; ctx
 /* ---------- preparar dados do vídeo ---------- */
 function computeWeek(){
   const sab=parseDate(days.sab.date); const dayTotals=[], dates=[], incl=[]; let ops=0;
-  const per={}; roster.forEach(r=>per[r.id]={...r,total:0,days:[false,false,false,false,false]});
+  const per={}; roster.forEach(r=>per[r.id]={...r,total:0,sim:false,days:[false,false,false,false,false]});
   WEEK.forEach((d,k)=>{ const dd=parseDate(days[d].date); const ok=!sab||!dd||((sab-dd)/864e5>=0&&(sab-dd)/864e5<=6); incl.push(ok); dates.push(shortDate(days[d].date)); let tot=0;
-    if(ok) roster.forEach(r=>{ const e=days[d].entries[r.id]; if(e&&e.on&&e.value>0){ per[r.id].total+=e.value; per[r.id].days[k]=true; tot+=e.value; ops++; } });
+    if(ok) roster.forEach(r=>{ const e=days[d].entries[r.id]; if(e&&e.on&&e.value>0){ per[r.id].total+=e.value; per[r.id].days[k]=true; if(e.sim) per[r.id].sim=true; tot+=e.value; ops++; } });
     dayTotals.push(tot); });
   const rank=Object.values(per).filter(x=>x.total>0).sort((a,b)=>b.total-a.total);
   const first=WEEK.find((d,k)=>incl[k]&&dayTotals[k]>0)||'seg', last=[...WEEK].reverse().find((d,k)=>incl[4-k]&&dayTotals[4-k]>0)||'sex';
@@ -936,7 +944,7 @@ async function prepare(){
   await loadLogo();
   if(MODE==='parcial'){ await prepareParcial(); S=[]; }
   else if(MODE==='week'){ WK=computeWeek(); await Promise.all(WK.rank.map(async s=>{ s._a=await getImg(avatarSrc(s),420); s._ab=tiny(s._a,24); })); S=[]; }
-  else { const list=roster.map(r=>{ const e=entry(curDay,r.id); return {...r,value:e.value,on:e.on,fx:e.fx,fy:e.fy,print:printSrc(curDay,r.id,e),avatar:avatarSrc(r)}; }).filter(s=>s.on);
+  else { const list=roster.map(r=>{ const e=entry(curDay,r.id); return {...r,value:e.value,on:e.on,sim:!!e.sim,fx:e.fx,fy:e.fy,print:printSrc(curDay,r.id,e),avatar:avatarSrc(r)}; }).filter(s=>s.on);
     if(list.length){ let top=0; list.forEach((s,k)=>{ if(s.value>list[top].value) top=k; }); S=[list[top],...list.filter((_,k)=>k!==top)]; } else S=[];
     await Promise.all(S.map(async s=>{ s._p=await getImg(s.print,1500); s._a=await getImg(s.avatar,420); s._pt=tiny(s._p,16); s._at=tiny(s._a,10); s._ab=tiny(s._a,24); s._ag=s._a; })); }
   SCENES=buildScenes();
