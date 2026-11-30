@@ -163,3 +163,10 @@ button:disabled{opacity:.4;cursor:default}
 .quaMode span{font-size:14px;color:var(--muted,#9C9893);margin-right:2px}
 .quaMode button{min-height:44px;padding:8px 14px;border-radius:999px;border:1px solid var(--line,#333);background:transparent;color:inherit;font:inherit;font-size:14px;cursor:pointer}
 .quaMode button[aria-pressed="true"]{background:var(--accent,#FF6A13);border-color:var(--accent,#FF6A13);color:#000;font-weight:700}
+.metabox{border:1.5px solid var(--accent);border-radius:14px;padding:14px 16px;margin:0 0 14px;background:rgba(255,106,19,.07);display:flex;flex-direction:column;gap:8px}
+.metabox label{font-weight:700;font-size:17px}
+.metabox label span{font-weight:400;color:var(--muted)}
+.metarow{display:flex;align-items:center;gap:10px}
+.metarow input{width:110px;font-size:28px;font-weight:800;text-align:center;padding:8px 10px;min-height:52px}
+.metarow span{color:var(--muted);font-size:15px}
+.metabox small{color:var(--muted);font-size:13px;line-height:1.4}

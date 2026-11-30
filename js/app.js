@@ -1,6 +1,6 @@
 /* Placar do Pregão — estado, painel, salvamento no aparelho, exportação e atualização do app. */
 'use strict';
-const APP_VERSION='5.9.0';
+const APP_VERSION='5.9.1';
 try{ document.getElementById('ver').textContent='v'+APP_VERSION; }catch(e){}
 
 /* ---------- turma padrão ---------- */
@@ -246,7 +246,7 @@ $('corrida').checked=corridaOn(); $('corrida').onchange=()=>{ try{ localStorage.
 $('outro').checked=outroOn(); $('outro').onchange=()=>{ try{ localStorage.setItem('placar:outro',$('outro').checked?'1':'0'); }catch(e){} stopSound(); preview(); };
 /* abertura do pregão: manchete e variações do dia (chave própria, não mexe nos resultados) */
 let mktTimer=0;
-function mktFill(){ const d=days[curDay]&&days[curDay].date, m=(d&&MARKET[d])||{}; $('mHead').value=m.head||''; $('mIbov').value=m.ibov||''; $('mUsd').value=m.usd||''; $('mMeta').value=m.meta||''; $('mktState').textContent=(m.head||m.ibov||m.usd)?'(ligada neste dia)':'(opcional)'; }
+function mktFill(){ const d=days[curDay]&&days[curDay].date, m=(d&&MARKET[d])||{}; $('mHead').value=m.head||''; $('mIbov').value=m.ibov||''; $('mUsd').value=m.usd||''; $('mMeta').value=m.meta||''; if($('metaDay')&&THEMES[curDay]) $('metaDay').textContent='('+THEMES[curDay].label.toLowerCase()+')'; $('mktState').textContent=(m.head||m.ibov||m.usd)?'(ligada neste dia)':'(opcional)'; }
 function mktSave(){ const d=days[curDay]&&days[curDay].date; if(!d) return; const old=MARKET[d]||{}, m={head:$('mHead').value.trim(),ibov:$('mIbov').value.trim(),usd:$('mUsd').value.trim()}; const mt=parseInt(String($('mMeta').value).replace(/\D/g,''),10); if(mt>0) m.meta=Math.min(600,mt); if(old.news) m.news=old.news; if(old.tape) m.tape=old.tape; if(m.head||m.ibov||m.usd||m.meta||(m.news&&m.news.length)) MARKET[d]=m; else delete MARKET[d];
   $('mktState').textContent=(m.head||m.ibov||m.usd)?'(ligada neste dia)':'(opcional)'; clearTimeout(mktTimer); mktTimer=setTimeout(()=>{ Store.set('market',MARKET).catch(()=>{}); preview(); },700); }
 ['mHead','mIbov','mUsd','mMeta'].forEach(id=>$(id).addEventListener('input',mktSave));

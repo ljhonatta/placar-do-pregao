@@ -93,3 +93,4 @@ O app busca a versão mais nova sempre que abre com internet. Ao publicar uma mu
 - "Meta batida em X minutos": campo na Abertura do pregão; vira cena (relógio com o tempo grande) antes dos resultados, um Story e uma linha na legenda.
 - Informativo do Radar: uma notícia por vez, com o resumo, ~3,4 s cada.
 - Cena "Fuja da corrida de ratos" (assets/corrida.jpg) antes da logo: a corrida em preto e branco vira cor no executivo que segue outro caminho. Pode ser desligada.
+- v5.9.1: o campo da meta foi para o topo da lista de alunos de cada dia, em destaque.

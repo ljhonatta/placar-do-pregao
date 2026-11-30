@@ -101,7 +101,6 @@
       <summary>Abertura do pregão <span class="note" id="mktState">(opcional)</span></summary>
       <p class="note">Preencha e o Reels abre com a manchete do dia, o gráfico e o Touro x Urso: urso quando o Ibovespa caiu, touro (o nosso logo) virando o jogo. Use só números reais do dia.</p>
       <label class="fl">Manchete do dia<input type="text" id="mHead" maxlength="140" placeholder="Ex.: Ibovespa recua com tensão no exterior"></label>
-      <label class="fl metaf">⏱ Meta batida em quantos minutos de mercado? <small>Vira uma cena com o tempo bem grande antes dos resultados (e um Story). Deixe vazio se não bateu.</small><input type="text" id="mMeta" inputmode="numeric" placeholder="Ex.: 10"></label>
       <div class="mrow"><label class="fl">Ibovespa no dia (%)<input type="text" id="mIbov" inputmode="decimal" placeholder="Ex.: -1,20"></label><label class="fl">Dólar no dia (%)<input type="text" id="mUsd" inputmode="decimal" placeholder="Ex.: 0,85"></label></div>
       <div class="radar"><p class="note"><b>Informativo do Radar Trader:</b> puxa as notícias do dia e abre o vídeo com as manchetes → "E mesmo assim… nossos alunos não param de faturar." Escolha até 3.</p>
         <div class="radarRow"><button type="button" class="btn" id="radarGet">Puxar notícias do Radar</button><label class="chk"><input type="checkbox" id="newsOn" checked> Informativo no vídeo</label></div>
@@ -121,6 +120,9 @@
     </details>
 
     <div id="dayPanel">
+      <div class="metabox"><label for="mMeta">⏱ Meta batida em quantos minutos? <span id="metaDay"></span></label>
+        <div class="metarow"><input type="text" id="mMeta" inputmode="numeric" placeholder="Ex.: 10" autocomplete="off"><span>minutos de mercado</span></div>
+        <small>Cada dia tem o seu. Vira uma cena com o tempo bem grande antes dos resultados, um Story e uma linha na legenda. Deixe vazio se não bateu.</small></div>
       <p class="note">Marque quem operou, digite o valor com centavos (ex.: 1.274,50), envie o print e toque no resultado. O maior valor abre como Destaque do Dia. Os prints recebem uma melhoria automática de nitidez e contraste. Tudo é salvo sozinho neste aparelho.</p>
       <div class="list" id="list"></div>
       <div class="ctrl">
