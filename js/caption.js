@@ -63,3 +63,6 @@ function buildCaption(variant=0){
   L.push(''); L.push(pickV(CTA,seed)); L.push(pickV(BIO,seed+1));
   L.push(''); L.push(...simLine(),DISC); L.push(''); L.push(CAPTION_TAGS);
   return L.join('\n'); }
+/* legenda: linha da meta logo depois do título */
+const _buildCaptionBase=buildCaption;
+buildCaption=function(v){ const s=_buildCaptionBase(v); if(!s||!(typeof metaOn==='function'&&metaOn())) return s; const L=s.split('\n'), N=metaMin(), t=N<60?N+(N===1?' minuto':' minutos'):Math.floor(N/60)+'h'+(N%60?String(N%60).padStart(2,'0'):''); L.splice(2,0,`⏱️ Meta batida em ${t} de mercado aberto.`,''); return L.join('\n'); };

@@ -74,7 +74,7 @@ function sceneBoard(c,t){ const B=boardData(), n=B.list.length, show=B.list.slic
 /* ---------- encaixe na linha do tempo do Reels ---------- */
 function proScenes(sc){ if(!sc.length) return sc;
   if(hasMkt()&&!(typeof newsOn==='function'&&newsOn())){ const m=mkt(), down=m.ibov!=null&&m.ibov<0; sc.unshift(mkScene('cover',5.6,sceneOpen,[[.05,'swish'],[.3,'type'],[.6,'type'],[1.0,'whoosh'],[1.7,'pop']].concat(down?[[2.85,'impact'],[3.9,'whoosh'],[4.0,'impact'],[4.4,'cash']]:[[2.9,'impact'],[3.5,'cash']]))); }
-  if(typeof newsOn==='function'&&newsOn()) sc.unshift(newsScene());
+  { const pre=[]; if(typeof newsOn==='function'&&newsOn()) pre.push(newsScene()); if(typeof metaOn==='function'&&metaOn()) pre.push(metaScene()); if(pre.length) sc.unshift(...pre); }
   if(boardOn()){ const B=boardData(), n=Math.min(10,B.list.length); sc.splice(sc.length-1,0,mkScene('rank',5.0,sceneBoard,[[.05,'type'],[.15,'swish']].concat(Array.from({length:n},(_,k)=>[.5+k*.09,'click'])).concat([[1.8,'pop'],[2.6,'cash']]))); }
   return sc; }
 
@@ -112,6 +112,7 @@ async function makeStories(){ await Promise.all(FONTS.map(f=>document.fonts.load
     if(list.length) out.push({name:`stories-${curDay}-${tag}-turma.png`,cv:storyList('RESULTADOS DO DIA',THEMES[curDay].label,list,'TURMA HOJE',list.reduce((a,s)=>a+s.value,0))});
     list.forEach((s,k)=>out.push({name:`stories-${curDay}-${tag}-${pad2(k+1)}-${deAcc(s.name).split(' ')[0].toLowerCase()||'aluno'}.png`,cv:storyStudent(s,THEMES[curDay].label,dt)}));
     if(curDay==='qua'){ const pz=computeParcial(); await Promise.all(pz.list.map(async s=>{ s._a=await getImg(s.avatar,420); })); if(pz.list.length) out.splice(1,0,{name:`stories-parcial-seg-a-qua-${tag}.png`,cv:storyList('PARCIAL DA SEMANA',pz.range,pz.list.map(s=>({name:s.name,value:s.total,sim:s.sim,_a:s._a})),'TURMA SEG A QUA',pz.total)}); } }
+  if(typeof metaOn==='function'&&metaOn()&&out.length) out.splice(1,0,{name:`stories-meta-${curDay}-${tag}.png`,cv:storyMeta()});
   for(const o of out){ o.blob=await toBlob(o.cv); o.url=URL.createObjectURL(o.blob); delete o.cv; } return out; }
 
 /* ---------- imagens premium (OpenAI) — geradas uma vez e guardadas só neste aparelho ---------- */

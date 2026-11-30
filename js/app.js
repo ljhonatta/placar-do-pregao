@@ -1,6 +1,6 @@
 /* Placar do Pregão — estado, painel, salvamento no aparelho, exportação e atualização do app. */
 'use strict';
-const APP_VERSION='5.8.0';
+const APP_VERSION='5.9.0';
 try{ document.getElementById('ver').textContent='v'+APP_VERSION; }catch(e){}
 
 /* ---------- turma padrão ---------- */
@@ -242,14 +242,15 @@ try{ if(localStorage.getItem('placar:tickers')==='0') $('tickers').checked=false
 try{ const v=localStorage.getItem('placar:musicVol'); if(v) $('musicVol').value=v; }catch(e){}
 try{ if(localStorage.getItem('placar:parcial')==='0') $('parcial').checked=false; if(localStorage.getItem('placar:board')==='0') $('board').checked=false; }catch(e){}
 $('board').onchange=()=>{ try{ localStorage.setItem('placar:board',$('board').checked?'1':'0'); }catch(e){} stopSound(); preview(); };
+$('corrida').checked=corridaOn(); $('corrida').onchange=()=>{ try{ localStorage.setItem('placar:corrida',$('corrida').checked?'1':'0'); }catch(e){} stopSound(); preview(); };
 $('outro').checked=outroOn(); $('outro').onchange=()=>{ try{ localStorage.setItem('placar:outro',$('outro').checked?'1':'0'); }catch(e){} stopSound(); preview(); };
 /* abertura do pregão: manchete e variações do dia (chave própria, não mexe nos resultados) */
 let mktTimer=0;
-function mktFill(){ const d=days[curDay]&&days[curDay].date, m=(d&&MARKET[d])||{}; $('mHead').value=m.head||''; $('mIbov').value=m.ibov||''; $('mUsd').value=m.usd||''; $('mktState').textContent=(m.head||m.ibov||m.usd)?'(ligada neste dia)':'(opcional)'; }
-function mktSave(){ const d=days[curDay]&&days[curDay].date; if(!d) return; const old=MARKET[d]||{}, m={head:$('mHead').value.trim(),ibov:$('mIbov').value.trim(),usd:$('mUsd').value.trim()}; if(old.news) m.news=old.news; if(old.tape) m.tape=old.tape; if(m.head||m.ibov||m.usd||(m.news&&m.news.length)) MARKET[d]=m; else delete MARKET[d];
+function mktFill(){ const d=days[curDay]&&days[curDay].date, m=(d&&MARKET[d])||{}; $('mHead').value=m.head||''; $('mIbov').value=m.ibov||''; $('mUsd').value=m.usd||''; $('mMeta').value=m.meta||''; $('mktState').textContent=(m.head||m.ibov||m.usd)?'(ligada neste dia)':'(opcional)'; }
+function mktSave(){ const d=days[curDay]&&days[curDay].date; if(!d) return; const old=MARKET[d]||{}, m={head:$('mHead').value.trim(),ibov:$('mIbov').value.trim(),usd:$('mUsd').value.trim()}; const mt=parseInt(String($('mMeta').value).replace(/\D/g,''),10); if(mt>0) m.meta=Math.min(600,mt); if(old.news) m.news=old.news; if(old.tape) m.tape=old.tape; if(m.head||m.ibov||m.usd||m.meta||(m.news&&m.news.length)) MARKET[d]=m; else delete MARKET[d];
   $('mktState').textContent=(m.head||m.ibov||m.usd)?'(ligada neste dia)':'(opcional)'; clearTimeout(mktTimer); mktTimer=setTimeout(()=>{ Store.set('market',MARKET).catch(()=>{}); preview(); },700); }
-['mHead','mIbov','mUsd'].forEach(id=>$(id).addEventListener('input',mktSave));
-$('mClear').onclick=()=>{ $('mHead').value=''; $('mIbov').value=''; $('mUsd').value=''; const d=days[curDay]&&days[curDay].date; if(d&&MARKET[d]){ delete MARKET[d].news; delete MARKET[d].tape; } RADAR_PICKS=null; mktSave(); newsFill(); };
+['mHead','mIbov','mUsd','mMeta'].forEach(id=>$(id).addEventListener('input',mktSave));
+$('mClear').onclick=()=>{ $('mMeta').value=''; $('mHead').value=''; $('mIbov').value=''; $('mUsd').value=''; const d=days[curDay]&&days[curDay].date; if(d&&MARKET[d]){ delete MARKET[d].news; delete MARKET[d].tape; } RADAR_PICKS=null; mktSave(); newsFill(); };
 /* ---------- informativo do Radar Trader ---------- */
 let RADAR_PICKS=null;
 function mktKeep(){ const d=days[curDay]&&days[curDay].date; if(!d) return null; MARKET[d]=MARKET[d]||{}; return MARKET[d]; }
@@ -257,13 +258,14 @@ function mktStore(){ clearTimeout(mktTimer); mktTimer=setTimeout(()=>{ Store.set
 function newsFill(){ const ul=$('newsPick'); if(!ul) return; const cur=newsOf().list, sel=new Set(cur.map(n=>n.t)), pool=(RADAR_PICKS&&RADAR_PICKS.day===curDay?RADAR_PICKS.list:[]).slice(); cur.forEach(n=>{ if(!pool.some(p=>p.t===n.t)) pool.unshift(n); });
   ul.innerHTML=''; pool.forEach(n=>{ const li=document.createElement('li'); li.innerHTML=`<label><input type="checkbox"${sel.has(n.t)?' checked':''}><span><b>${esc(n.cat||'Mercado')}${n.imp==='alto'?' · impacto alto':''}</b>${esc(n.t)}</span></label>`;
     li.querySelector('input').addEventListener('change',ev=>{ const m=mktKeep(); if(!m) return; let L=Array.isArray(m.news)?m.news.filter(x=>x&&x.t):[];
-      if(ev.target.checked){ if(L.length>=3){ ev.target.checked=false; status('Escolha no máximo 3 notícias.',true); return; } L.push({t:n.t,cat:n.cat,imp:n.imp}); } else L=L.filter(x=>x.t!==n.t);
+      if(ev.target.checked){ if(L.length>=3){ ev.target.checked=false; status('Escolha no máximo 3 notícias.',true); return; } L.push({t:n.t,cat:n.cat,imp:n.imp,r:n.r||''}); } else L=L.filter(x=>x.t!==n.t);
       m.news=L; $('mktState').textContent='(ligada neste dia)'; mktStore(); }); ul.appendChild(li); });
   $('newsPick').hidden=!pool.length; }
 $('radarGet').onclick=async()=>{ const day=curDay, key=days[day]&&days[day].key; if(!key) return; const btn=$('radarGet'); btn.disabled=true; status('Puxando as notícias do Radar Trader…');
   try{ const {list,meta}=await fetchRadar(); const span=day==='sab'?6:(day==='qua'&&typeof parcialOn==='function'&&parcialOn())?2:0, picks=radarPick(list,key,span); if(day!==curDay) return;
     RADAR_PICKS={day,list:picks}; const m=mktKeep(); if(!m) return; const tp=radarTape(meta,key); if(tp&&tp.length) m.tape=tp;
-    if(!(Array.isArray(m.news)&&m.news.length)) m.news=picks.slice(0,3).map(n=>({t:n.t,cat:n.cat,imp:n.imp}));
+    if(Array.isArray(m.news)) m.news.forEach(x=>{ if(!x.r){ const f=list.find(n=>String(n.titulo||'').trim()===x.t); if(f&&f.resumo) x.r=String(f.resumo).trim(); } });
+    if(!(Array.isArray(m.news)&&m.news.length)) m.news=picks.slice(0,3).map(n=>({t:n.t,cat:n.cat,imp:n.imp,r:n.r||''}));
     if(!$('mIbov').value){ const v=radarPct(meta,key,'IBOV'); if(v){ $('mIbov').value=v; m.ibov=v; } } if(!$('mUsd').value){ const v=radarPct(meta,key,'USD'); if(v){ $('mUsd').value=v; m.usd=v; } }
     $('mktState').textContent='(ligada neste dia)'; newsFill(); mktStore(); status(picks.length?picks.length+' notícias do Radar. As 3 mais fortes já estão marcadas; troque se quiser.':'O Radar não tem notícias para esse dia.',!picks.length); }
   catch(e){ status('Não consegui puxar o Radar ('+(e&&e.message||e)+'). Confira a internet e tente de novo.',true); }

@@ -88,3 +88,8 @@ O app busca a versão mais nova sempre que abre com internet. Ao publicar uma mu
 - "Conta simulada" por resultado do dia: selo padrão no vídeo (cena do aluno, destaque, parcial, pódio, painel, ranking), nos Stories e na legenda. Os totais da turma seguem somando todos.
 - Quarta: escolha rápida entre "Parcial seg a qua" e "Só o resultado de hoje" ao lado do Gerar vídeo; os Stories de quarta saem com os dois.
 - Correção: o vídeo de quinta travava (conflito de nome com a faixa de cotações).
+
+## v5.9.0
+- "Meta batida em X minutos": campo na Abertura do pregão; vira cena (relógio com o tempo grande) antes dos resultados, um Story e uma linha na legenda.
+- Informativo do Radar: uma notícia por vez, com o resumo, ~3,4 s cada.
+- Cena "Fuja da corrida de ratos" (assets/corrida.jpg) antes da logo: a corrida em preto e branco vira cor no executivo que segue outro caminho. Pode ser desligada.

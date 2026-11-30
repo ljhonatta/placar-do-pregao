@@ -94,7 +94,7 @@ const SFX=(()=>{
       const g=ac.createGain(); g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(.2,t+d); g.gain.linearRampToValueAtTime(0,t+d+.06); s.connect(f).connect(g).connect(out); s.start(t,0,d+.1); T(X,out,t,'sine',300,900,d,.03,d*.8,.1); }
   });
   /* kit de cada dia — só vozes suaves (glitch, buzz, braam, zap, drop808, shatter, tapeStop e neonCash ficam fora) */
-  const SOFT={trans:'softWhoosh', whoosh:'softWhoosh', swish:'silkSwipe', pop:'softPop', click:'softTick', type:'softType', cash:'chime', impact:'softThump', boom:'softThump', stamp:'softThump', shimmer:'chime', zoom:'softWhoosh', riser:'softRiser', buzz:'softPop', drone:'none', scribble:'paperSlide'};
+  const SOFT={hit:'softThump', trans:'softWhoosh', whoosh:'softWhoosh', swish:'silkSwipe', pop:'softPop', click:'softTick', type:'softType', cash:'chime', impact:'softThump', boom:'softThump', stamp:'softThump', shimmer:'chime', zoom:'softWhoosh', riser:'softRiser', buzz:'softPop', drone:'none', scribble:'paperSlide'};
   const KITS={
     seg:Object.assign({},SOFT,{trans:'softWhoosh', whoosh:'softWhoosh', pop:'softPop'}),
     ter:Object.assign({},SOFT,{trans:'airSwell', whoosh:'airSwell', impact:'softThump', cash:'chimeLow', shimmer:'chimeLow'}),
