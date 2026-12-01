@@ -100,3 +100,4 @@ O app busca a versão mais nova sempre que abre com internet. Ao publicar uma mu
 - Painel sem a coluna ATIVO (nome grande + resultado).
 - Imagem "Fuja da corrida de ratos" atualizada (WENDELL), mostrada inteira, com o final por mais tempo (cena de 10,4 s).
 - v5.10.1: selo CONTA SIMULADA preso na borda superior direita do card de resultado (não cobre mais a foto do aluno).
+- v5.10.2: cada card soma no seu contador ("TURMA HOJE" para conta real, "SIMULADO HOJE" para simulada); painel ordenado do maior para o menor e total rotulado "TURMA HOJE · CONTA REAL".

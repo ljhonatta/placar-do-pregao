@@ -61,7 +61,7 @@ function tickers(list){ const used={}; return list.map(s=>{ const ws=deAcc(s.nam
 function boardData(){ if(MODE==='parcial') return {list:PZ.list.map(s=>({name:s.name,value:s.total,sim:s.sim,_a:s._a})),sub:'Parcial · '+PZ.range,total:PZ.total,lbl:'TURMA SEG A QUA'};
   if(MODE==='week') return {list:WK.rank.map(s=>({name:s.name,value:s.total,sim:s.sim,_a:s._a})),sub:'Semana · '+WK.range,total:WK.total,lbl:'TURMA NA SEMANA'};
   return {list:S.map(s=>({name:s.name,value:s.value,sim:s.sim,_a:s._a})),sub:THEMES[curDay].label+' · '+(days[curDay]?days[curDay].date:''),total:S.reduce((a,s)=>a+(s.sim?0:s.value),0),lbl:'TURMA HOJE'}; }
-function sceneBoard(c,t){ const B=boardData(), n=B.list.length, show=B.list.slice(0,10), codes=tickers(show), rh=Math.min(80,Math.max(56,660/Math.max(1,show.length))); terminalBg(c,t,[[AIIMG.bg||AIIMG.bull,.35]]);
+function sceneBoard(c,t){ const B=boardData(); B.list=B.list.slice().sort((a,b)=>b.value-a.value); const n=B.list.length, show=B.list.slice(0,10), codes=tickers(show), rh=Math.min(80,Math.max(56,660/Math.max(1,show.length))); terminalBg(c,t,[[AIIMG.bg||AIIMG.bull,.35]]);
   soft(c,'PAINEL',540,420,fBold(26),O,t,.05,'type',{dur:.3,sp:10}); soft(c,'TRADER SCHOOL',540,484,fBlack(64),WH,t,.15,'rise',{big:true}); soft(c,B.sub,540,540,fMed(24),'#9C9893',t,.35,'ghost');
   const y0=590, ha=eo(seg(t,.3,.6)); c.save(); c.globalAlpha*=ha; txt(c,'ALUNO',110,y0,fBold(18),'#77736E','left',4); txt(c,'RESULTADO',970,y0,fBold(18),'#77736E','right',4); c.fillStyle='rgba(255,255,255,.12)'; c.fillRect(90,y0+24,900,2); c.restore();
   show.forEach((s,k)=>{ const y=y0+40+k*rh+rh/2, f=seg(t,.5+k*.09,.8+k*.09); if(f<=0) return; const sy=Math.abs(Math.cos((1-eo(f))*Math.PI/2));
@@ -69,7 +69,7 @@ function sceneBoard(c,t){ const B=boardData(), n=B.list.length, show=B.list.slic
     { const nf=fBlack(Math.min(32,rh*.46)), nm=ellip(c,s.name.toUpperCase(),s.sim?300:470,nf); txt(c,nm,110,y,nf,WH,'left'); if(s.sim) simTag(c,126+tw(c,nm,nf),y,'left',Math.round(Math.min(16,rh*.25))); }
     const v=s.value*eo(seg(t,.8+k*.09,1.4+k*.09)), vs='▲ +'+brl(v); txt(c,vs,970,y,fBlack(Math.min(32,rh*.46)),s.sim?'#C9C6C1':WH,'right'); c.restore(); });
   if(n>show.length) soft(c,'+'+(n-show.length)+(n-show.length>1?' alunos no verde':' aluno no verde'),540,y0+40+show.length*rh+30,fBold(22),'#9C9893',t,1.6,'ghost');
-  const kb=eo(seg(t,1.8,2.2)); if(kb>0){ const by=Math.min(1400,y0+70+show.length*rh+(n>show.length?60:20)); c.save(); c.globalAlpha*=kb; rr(c,90,by,900,110,22); c.fillStyle=O; c.fill(); txt(c,B.lbl+' ▲',130,by+56,fBold(24),K,'left',4); const tv='+'+brl(B.total*eo(seg(t,1.8,2.6))); txt(c,tv,950,by+56,fBlack(fitF(c,'+'+brl(B.total),470,fBlack,46)),K,'right'); c.restore(); if(by+190<1460) simTotalNote(c,by+175,eo(seg(t,2.3,2.7))); } }
+  const kb=eo(seg(t,1.8,2.2)); if(kb>0){ const by=Math.min(1400,y0+70+show.length*rh+(n>show.length?60:20)); c.save(); c.globalAlpha*=kb; rr(c,90,by,900,110,22); c.fillStyle=O; c.fill(); const lb=B.lbl+(B.list.some(x=>x.sim)?' · CONTA REAL':'')+' ▲'; txt(c,lb,130,by+56,fBold(fitF(c,lb,430,fBold,24)),K,'left',4); const tv='+'+brl(B.total*eo(seg(t,1.8,2.6))); txt(c,tv,950,by+56,fBlack(fitF(c,'+'+brl(B.total),470,fBlack,46)),K,'right'); c.restore(); if(by+190<1460) simTotalNote(c,by+175,eo(seg(t,2.3,2.7))); } }
 
 /* ---------- encaixe na linha do tempo do Reels ---------- */
 function proScenes(sc){ if(!sc.length) return sc;

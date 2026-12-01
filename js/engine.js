@@ -463,7 +463,7 @@ function drawResult(c,s,i,u,run,style='slab',y=1222,acc=true){ const kp=eo(seg(u
   const vNow=valNow(s,u), vs='+'+brl(vNow), pop=1+.12*Math.sin(Math.PI*seg(u,2.0,2.35)), vf=fBlack(fitF(c,'+'+brl(s.value),500,fBlack,84)), vw=tw(c,'+R$ '+brl(s.value).slice(3),vf);
   c.save(); c.translate(x+50,y+128); c.scale(pop,pop); txt(c,'+R$',0,0,vf,ac,'left'); txt(c,brl(vNow).slice(3),tw(c,'+R$ ',vf),0,vf,ink,'left'); c.restore();
   if(acc) valueAccent(c,x+50,y+128,vw,u);
-  const rv=brl(run(u)); txt(c,'TURMA HOJE',x+w-50,y+64,fBold(21),sub,'right',5); txt(c,rv,x+w-50,y+112,fBlack(fitF(c,rv,320,fBlack,38)),ink,'right'); txt(c,pad2(i+1)+' / '+pad2(S.length),x+w-50,y+166,fBold(21),ac,'right',4);
+  const rv=brl(run(u)); txt(c,s.sim?'SIMULADO HOJE':'TURMA HOJE',x+w-50,y+64,fBold(21),s.sim?SIMC:sub,'right',5); txt(c,rv,x+w-50,y+112,fBlack(fitF(c,rv,320,fBlack,38)),ink,'right'); txt(c,pad2(i+1)+' / '+pad2(S.length),x+w-50,y+166,fBold(21),ac,'right',4);
   slider(c,x+50,x+690,y+170,(i+eo(seg(u,.8,2)))/S.length,ac,style==='paper'?'#CFCBC4':sub);
   if(s.sim) simPill(c,x+w-200,y,eo(seg(u,1.95,2.3)),.82);
   c.restore(); return {vx:x+50,vy:y+128,vw}; }
@@ -575,7 +575,7 @@ function cardSex(c,i,u,run){ const s=S[i], m=i%2?-1:1, x0=96, y0=396, w=888, h=1
   if(fa>=1&&s._p) magnifier(c,s,px,top,pw,ph,zoomP(u),u);
   /* rodapé de cotação: resultado do dia + turma hoje + 01/08 */
   if(fa>.95){ const fy=y0+h-190; txt(c,'RESULTADO DO DIA',x0+40,fy+40,fBold(20),'#9A9792','left',5); const vNow=valNow(s,u), vf=fBlack(fitF(c,'+'+brl(s.value),470,fBlack,70)); txt(c,'+R$',x0+40,fy+108,vf,O,'left'); txt(c,brl(vNow).slice(3),x0+40+tw(c,'+R$ ',vf),fy+108,vf,WH,'left');
-    const rv=brl(run(u)); txt(c,'TURMA HOJE ▲',x0+w-40,fy+46,fBold(20),'#9A9792','right',4); txt(c,rv,x0+w-40,fy+96,fBlack(fitF(c,rv,320,fBlack,38)),O,'right'); txt(c,pad2(i+1)+' / '+pad2(S.length),x0+w-40,fy+146,fBold(20),WH,'right',4);
+    const rv=brl(run(u)); txt(c,s.sim?'SIMULADO HOJE':'TURMA HOJE ▲',x0+w-40,fy+46,fBold(20),s.sim?SIMC:'#9A9792','right',4); txt(c,rv,x0+w-40,fy+96,fBlack(fitF(c,rv,320,fBlack,38)),O,'right'); txt(c,pad2(i+1)+' / '+pad2(S.length),x0+w-40,fy+146,fBold(20),WH,'right',4);
     slider(c,x0+40,x0+600,fy+160,(i+eo(seg(u,.8,2)))/S.length,O,'#4A4A50'); if(s.sim) simPill(c,x0+w-190,fy-4,eo(seg(u,1.95,2.3)),.8); }
   /* carimbo */
   const st=seg(u,2.0,2.2); if(st>0){ const z=1+1.2*(1-eo(st)), sh=st<1?0:Math.sin(u*60)*Math.max(0,1-(u-2.2)*6)*4, sx=540, syy=top+ph/2+40;
@@ -909,7 +909,7 @@ function buildScenesBase(){
     sc.push(outScene('weekout',6.0,sceneWeekOut,OUT_CUES.sab)); return sc; }
   if(!S.length) return [];
   const sc=[mkScene('cover',4.6,sceneCover,COVER_CUES[curDay]||[]),mkScene('hl',4.0,sceneHL,HL_CUES[curDay]||HL_CUES.seg)];
-  let prev=0; S.forEach((s,i)=>{ const p0=prev; const rv=s.sim?0:s.value, run=u=>p0+rv*eo(seg(u,1.0,2.0)); sc.push(mkScene('student',4.8,(c,u)=>{ sceneStudent(c,i,u,run); },STUDENT_CUES[curDay]||STUDENT_CUES.seg)); prev+=s.sim?0:s.value; });
+  let prev=0, prevS=0; S.forEach((s,i)=>{ const p0=s.sim?prevS:prev, run=u=>p0+s.value*eo(seg(u,1.0,2.0)); sc.push(mkScene('student',4.8,(c,u)=>{ sceneStudent(c,i,u,run); },STUDENT_CUES[curDay]||STUDENT_CUES.seg)); if(s.sim) prevS+=s.value; else prev+=s.value; });
   sc.push(outScene('out',5.0,sceneOut,OUT_CUES[curDay]||OUT_CUES.seg)); return sc;
 }
 function musicPlan(){ useDay(curDay); let t=0; return {bpm:D.bpm||100,sections:SCENES.map(sc=>{ const o={t0:t,t1:t+sc.dur,kind:sc.kind}; t+=sc.dur; return o; })}; }
