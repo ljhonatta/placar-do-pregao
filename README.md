@@ -99,3 +99,4 @@ O app busca a versão mais nova sempre que abre com internet. Ao publicar uma mu
 - Conta simulada fora dos totais: "Turma hoje", parcial, semana, painel, Stories e legenda somam só conta real; a simulada aparece num selo à parte ("+R$ X em conta simulada · fora do total").
 - Painel sem a coluna ATIVO (nome grande + resultado).
 - Imagem "Fuja da corrida de ratos" atualizada (WENDELL), mostrada inteira, com o final por mais tempo (cena de 10,4 s).
+- v5.10.1: selo CONTA SIMULADA preso na borda superior direita do card de resultado (não cobre mais a foto do aluno).
