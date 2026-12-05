@@ -101,3 +101,8 @@ O app busca a versão mais nova sempre que abre com internet. Ao publicar uma mu
 - Imagem "Fuja da corrida de ratos" atualizada (WENDELL), mostrada inteira, com o final por mais tempo (cena de 10,4 s).
 - v5.10.1: selo CONTA SIMULADA preso na borda superior direita do card de resultado (não cobre mais a foto do aluno).
 - v5.10.2: cada card soma no seu contador ("TURMA HOJE" para conta real, "SIMULADO HOJE" para simulada); painel ordenado do maior para o menor e total rotulado "TURMA HOJE · CONTA REAL".
+
+## v5.11.0 · Puxar do app Trader School
+- Botão **Puxar resultados do app Trader School** na aba do dia: traz da aba Resultado do app (o que cada aluno salvou) os valores, os prints, a conta (real ou simulada) e o ponto do zoom da semana que está aberta.
+- Acha o aluno pelo vínculo salvo, pelo @ do Instagram ou pelo nome; quem ainda não está na turma entra sozinho na lista.
+- A chave do app é pedida uma vez e fica só neste aparelho ("Trocar a chave do app" em Backup e troca de aparelho).

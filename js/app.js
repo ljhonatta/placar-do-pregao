@@ -1,6 +1,6 @@
 /* Placar do Pregão — estado, painel, salvamento no aparelho, exportação e atualização do app. */
 'use strict';
-const APP_VERSION='5.10.2';
+const APP_VERSION='5.11.0';
 try{ document.getElementById('ver').textContent='v'+APP_VERSION; }catch(e){}
 
 /* ---------- turma padrão ---------- */
@@ -376,3 +376,50 @@ if('serviceWorker' in navigator&&location.protocol!=='file:'){
   await autoRestoreMarcos();
   loaded=true; buildWeek(); await preloadUrls(); renderAll(); renderRemoved(); preview();
 })();
+
+/* ---------- puxar do app Trader School (aba Resultado dos alunos) ----------
+   Busca os resultados salvos da semana visível, acha o aluno na turma (pelo vínculo, pelo @ ou pelo nome),
+   cria quem ainda não está na lista, baixa o print para o aparelho e preenche valor, conta e zoom. */
+const APP_TS='https://zfbsrrlgnraokcbiaxol.supabase.co/functions/v1/resultados-placar';
+const normH=h=>String(h||'').toLowerCase().replace(/^@/,'').trim();
+const normN=n=>String(n||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z ]/g,' ').replace(/\s+/g,' ').trim();
+function acharAluno(it){
+  const porId=roster.find(x=>x.appId===it.aluno_id); if(porId) return porId;
+  const h=normH(it.insta); if(h){ const porH=roster.find(x=>normH(x.handle)===h); if(porH) return porH; }
+  for(const nome of [it.nome_arte,it.nome]){ const b=normN(nome); if(!b) continue; const pb=b.split(' ');
+    const r=roster.find(x=>{ const a=normN(x.name); if(!a) return false; if(a===b) return true; const pa=a.split(' '); if(pa[0]!==pb[0]) return false; return pa.length===1||pb.length===1||pa[pa.length-1]===pb[pb.length-1]; });
+    if(r) return r; }
+  return null;
+}
+async function puxarDoApp(){
+  let tk=localStorage.getItem('placar:appToken');
+  if(!tk){ tk=(prompt('Cole a chave do app Trader School. Ela fica guardada só neste aparelho.','')||'').trim(); if(!tk) return; }
+  const mon=mondayOf(weekOffset), sab=new Date(mon); sab.setDate(mon.getDate()+5);
+  const btn=$('puxarApp'); btn.disabled=true; status('Buscando no app os resultados da semana…');
+  try{
+    const resp=await fetch(APP_TS+'?de='+iso(mon)+'&ate='+iso(sab),{headers:{'x-placar-token':tk}});
+    if(resp.status===401){ localStorage.removeItem('placar:appToken'); status('Chave do app inválida. Toque de novo e cole a chave certa.',true); return; }
+    if(!resp.ok){ status('O app não respondeu ('+resp.status+'). Tente de novo.',true); return; }
+    localStorage.setItem('placar:appToken',tk);
+    const {resultados:lista=[]}=await resp.json();
+    if(!lista.length){ status('Nenhum aluno salvou resultado no app nesta semana.'); return; }
+    let novos=0, feitos=0, semPrint=0;
+    for(const it of lista){
+      let r=acharAluno(it);
+      if(!r){ r={id:'u'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:(it.nome_arte||it.nome||'Aluno').trim(),handle:it.insta?'@'+normH(it.insta):'@',avatar:null,avatarKey:null}; roster.push(r); novos++; }
+      r.appId=it.aluno_id; if(it.insta&&(!r.handle||r.handle==='@')) r.handle='@'+normH(it.insta);
+      if(!results[it.data]) results[it.data]={};
+      const e=results[it.data][r.id]||(results[it.data][r.id]={value:0,on:false,fx:.8,fy:.66,printKey:null});
+      if(it.valor!=null) e.value=Number(it.valor);
+      e.on=true; if(it.simulada) e.sim=true; else delete e.sim;
+      if(it.fx!=null&&!(it.fx===.5&&it.fy===.5)){ e.fx=it.fx; e.fy=it.fy; }
+      if(it.print_url){ try{ const b=await (await fetch(it.print_url)).blob(); const key='app-'+r.id+'-'+it.data; await Store.putImg(key,b); if(e.printKey&&e.printKey!==key) Store.delImg(e.printKey).catch(()=>{}); e.printKey=key; urls.delete(key); }catch(err){ semPrint++; } }
+      feitos++;
+    }
+    await doSave(); buildWeek(); await preloadUrls(); renderAll(); preview();
+    status(feitos+' resultado'+(feitos>1?'s':'')+' puxado'+(feitos>1?'s':'')+' do app'+(novos?' · '+novos+' aluno'+(novos>1?'s':'')+' novo'+(novos>1?'s':'')+' na lista':'')+(semPrint?' · '+semPrint+' print'+(semPrint>1?'s':'')+' não baixou':'')+'. Confira os valores antes de gerar o vídeo.');
+  }catch(err){ status('Sem conexão com o app Trader School.',true); }
+  finally{ btn.disabled=false; }
+}
+$('puxarApp').onclick=puxarDoApp;
+$('trocarChaveApp').onclick=()=>{ localStorage.removeItem('placar:appToken'); status('Chave do app apagada deste aparelho. No próximo "Puxar", cole a nova.'); };
