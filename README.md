@@ -106,3 +106,7 @@ O app busca a versão mais nova sempre que abre com internet. Ao publicar uma mu
 - Botão **Puxar resultados do app Trader School** na aba do dia: traz da aba Resultado do app (o que cada aluno salvou) os valores, os prints, a conta (real ou simulada) e o ponto do zoom da semana que está aberta.
 - Acha o aluno pelo vínculo salvo, pelo @ do Instagram ou pelo nome; quem ainda não está na turma entra sozinho na lista.
 - A chave do app é pedida uma vez e fica só neste aparelho ("Trocar a chave do app" em Backup e troca de aparelho).
+
+## v5.12.0 · Importar o que foi baixado do app
+- No painel do dia, **Importar ZIP ou planilha baixada** aceita o ZIP de "Baixar prints (ZIP)" da aba Resultados da turma do app (não precisa descompactar), a planilha CSV sozinha ou as duas juntas. **Importar pasta** aceita a pasta já descompactada.
+- O Placar acha cada aluno (pelo vínculo com o app, pelo @, pelo nome ou apelido), cria quem ainda não está na turma e coloca valor, conta (real/simulada), zoom e print no dia certo. Depois abre a semana importada.

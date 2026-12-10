@@ -1,6 +1,6 @@
 /* Placar do Pregão — estado, painel, salvamento no aparelho, exportação e atualização do app. */
 'use strict';
-const APP_VERSION='5.11.0';
+const APP_VERSION='5.12.0';
 try{ document.getElementById('ver').textContent='v'+APP_VERSION; }catch(e){}
 
 /* ---------- turma padrão ---------- */
@@ -383,13 +383,30 @@ if('serviceWorker' in navigator&&location.protocol!=='file:'){
 const APP_TS='https://zfbsrrlgnraokcbiaxol.supabase.co/functions/v1/resultados-placar';
 const normH=h=>String(h||'').toLowerCase().replace(/^@/,'').trim();
 const normN=n=>String(n||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z ]/g,' ').replace(/\s+/g,' ').trim();
+function dist(a,b){ const d=Array.from({length:a.length+1},(_,i)=>[i]); for(let j=1;j<=b.length;j++) d[0][j]=j; for(let i=1;i<=a.length;i++) for(let j=1;j<=b.length;j++) d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1),i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1]?d[i-2][j-2]+1:99); return d[a.length][b.length]; }
 function acharAluno(it){
-  const porId=roster.find(x=>x.appId===it.aluno_id); if(porId) return porId;
-  const h=normH(it.insta); if(h){ const porH=roster.find(x=>normH(x.handle)===h); if(porH) return porH; }
+  if(it.aluno_id){ const porId=roster.find(x=>x.appId===it.aluno_id); if(porId) return porId; }
+  const h=normH(it.insta); if(h){ const porH=roster.find(x=>normH(x.handle)===h)||(h.length>=6?roster.find(x=>{ const xh=normH(x.handle); return xh.length>=6&&dist(xh,h)<=2; }):null); if(porH) return porH; }
   for(const nome of [it.nome_arte,it.nome]){ const b=normN(nome); if(!b) continue; const pb=b.split(' ');
-    const r=roster.find(x=>{ const a=normN(x.name); if(!a) return false; if(a===b) return true; const pa=a.split(' '); if(pa[0]!==pb[0]) return false; return pa.length===1||pb.length===1||pa[pa.length-1]===pb[pb.length-1]; });
+    const r=roster.find(x=>{ const a=normN(x.name); if(!a) return false; if(a===b) return true; const pa=a.split(' '); if(pa[0]!==pb[0]) return false; return pa.length===1||pb.length===1||pa[pa.length-1]===pb[pb.length-1]; })
+      // apelido de uma palavra que aparece no nome completo (Jhonatta → Leonardo Jhonatta) ou com uma letra diferente (Keyte → Keyty)
+      ||roster.find(x=>{ const pa=normN(x.name).split(' '); return pa.length===1&&pa[0].length>=4&&pb.some(w=>w===pa[0]); })
+      ||roster.find(x=>{ const pa=normN(x.name).split(' '); return pa[0].length>=5&&pb[0].length>=5&&dist(pa[0],pb[0])<=1&&(pa.length===1||pb.length===1||pa[pa.length-1]===pb[pb.length-1]); });
     if(r) return r; }
   return null;
+}
+/* Lança um resultado na turma (acha ou cria o aluno). Devolve true se criou aluno novo. */
+async function aplicarResultado(it,blob){
+  let r=acharAluno(it), novo=false;
+  if(!r){ r={id:'u'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:(it.nome_arte||it.nome||'Aluno').trim(),handle:it.insta?'@'+normH(it.insta):'@',avatar:null,avatarKey:null}; roster.push(r); novo=true; }
+  if(it.aluno_id) r.appId=it.aluno_id; if(it.insta&&(!r.handle||r.handle==='@')) r.handle='@'+normH(it.insta);
+  if(!results[it.data]) results[it.data]={};
+  const e=results[it.data][r.id]||(results[it.data][r.id]={value:0,on:false,fx:.8,fy:.66,printKey:null});
+  if(it.valor!=null&&it.valor!==''&&isFinite(Number(it.valor))) e.value=Number(it.valor);
+  e.on=true; if(it.simulada) e.sim=true; else delete e.sim;
+  if(it.fx!=null&&!(it.fx===.5&&it.fy===.5)){ e.fx=it.fx; e.fy=it.fy; }
+  if(blob){ const key='app-'+r.id+'-'+it.data; await Store.putImg(key,blob); if(e.printKey&&e.printKey!==key) Store.delImg(e.printKey).catch(()=>{}); e.printKey=key; urls.delete(key); }
+  return novo;
 }
 async function puxarDoApp(){
   let tk=localStorage.getItem('placar:appToken');
@@ -405,15 +422,8 @@ async function puxarDoApp(){
     if(!lista.length){ status('Nenhum aluno salvou resultado no app nesta semana.'); return; }
     let novos=0, feitos=0, semPrint=0;
     for(const it of lista){
-      let r=acharAluno(it);
-      if(!r){ r={id:'u'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:(it.nome_arte||it.nome||'Aluno').trim(),handle:it.insta?'@'+normH(it.insta):'@',avatar:null,avatarKey:null}; roster.push(r); novos++; }
-      r.appId=it.aluno_id; if(it.insta&&(!r.handle||r.handle==='@')) r.handle='@'+normH(it.insta);
-      if(!results[it.data]) results[it.data]={};
-      const e=results[it.data][r.id]||(results[it.data][r.id]={value:0,on:false,fx:.8,fy:.66,printKey:null});
-      if(it.valor!=null) e.value=Number(it.valor);
-      e.on=true; if(it.simulada) e.sim=true; else delete e.sim;
-      if(it.fx!=null&&!(it.fx===.5&&it.fy===.5)){ e.fx=it.fx; e.fy=it.fy; }
-      if(it.print_url){ try{ const b=await (await fetch(it.print_url)).blob(); const key='app-'+r.id+'-'+it.data; await Store.putImg(key,b); if(e.printKey&&e.printKey!==key) Store.delImg(e.printKey).catch(()=>{}); e.printKey=key; urls.delete(key); }catch(err){ semPrint++; } }
+      let blob=null; if(it.print_url){ try{ blob=await (await fetch(it.print_url)).blob(); }catch(err){ semPrint++; } }
+      if(await aplicarResultado(it,blob)) novos++;
       feitos++;
     }
     await doSave(); buildWeek(); await preloadUrls(); renderAll(); preview();
@@ -423,3 +433,67 @@ async function puxarDoApp(){
 }
 $('puxarApp').onclick=puxarDoApp;
 $('trocarChaveApp').onclick=()=>{ localStorage.removeItem('placar:appToken'); status('Chave do app apagada deste aparelho. No próximo "Puxar", cole a nova.'); };
+
+
+/* ---------- importar o que foi baixado do app (aba Resultados da turma) ----------
+   Aceita o ZIP "Baixar prints (ZIP)", a pasta já descompactada ou só a planilha (CSV).
+   Dentro: resultados.json (ou o CSV), e uma pasta por dia com "Nome-do-Aluno-print.jpg". */
+const slugApp=n=>String(n||'aluno').replace(/[^\p{L}\p{N} ]/gu,'').trim().replace(/\s+/g,'-');
+async function lerZip(file){
+  const buf=new Uint8Array(await file.arrayBuffer()), dv=new DataView(buf.buffer), out=new Map();
+  let fim=-1; for(let i=buf.length-22;i>=Math.max(0,buf.length-65557);i--){ if(dv.getUint32(i,true)===0x06054b50){ fim=i; break; } }
+  if(fim<0) throw new Error('não parece um ZIP');
+  let p=dv.getUint32(fim+16,true); const n=dv.getUint16(fim+10,true), dec=new TextDecoder();
+  for(let k=0;k<n;k++){
+    if(dv.getUint32(p,true)!==0x02014b50) break;
+    const metodo=dv.getUint16(p+10,true), tam=dv.getUint32(p+20,true), ln=dv.getUint16(p+28,true), lx=dv.getUint16(p+30,true), lc=dv.getUint16(p+32,true), loc=dv.getUint32(p+42,true);
+    const nome=dec.decode(buf.subarray(p+46,p+46+ln)); p+=46+ln+lx+lc;
+    if(nome.endsWith('/')) continue;
+    const ini=loc+30+dv.getUint16(loc+26,true)+dv.getUint16(loc+28,true), dados=buf.subarray(ini,ini+tam);
+    let blob;
+    if(metodo===0) blob=new Blob([dados]);
+    else if(metodo===8) blob=await new Response(new Blob([dados]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob();
+    else continue;
+    out.set(nome,blob);
+  }
+  return out;
+}
+function lerCsv(txt){
+  const linhas=txt.replace(/^﻿/,'').split(/\r?\n/).filter(l=>l.trim()); if(!linhas.length) return [];
+  const sep=linhas[0].includes(';')?';':',';
+  const campos=l=>{ const o=[]; let c='', q=false; for(let i=0;i<l.length;i++){ const ch=l[i]; if(q){ if(ch==='"'&&l[i+1]==='"'){ c+='"'; i++; } else if(ch==='"') q=false; else c+=ch; } else if(ch==='"') q=true; else if(ch===sep){ o.push(c); c=''; } else c+=ch; } o.push(c); return o; };
+  const cab=campos(linhas[0]).map(h=>normN(h)), col=nome=>cab.indexOf(nome);
+  const [iD,iA,iI,iV,iC]=['data','aluno','instagram','valor','conta'].map(col);
+  if(iD<0||iA<0) return [];
+  return linhas.slice(1).map(campos).map(c=>({data:(c[iD]||'').trim(),aluno:(c[iA]||'').trim(),instagram:iI>=0?(c[iI]||'').replace(/^'/,'').trim():'',valor:iV>=0&&(c[iV]||'').trim()!==''?Number(String(c[iV]).replace(/\.(?=\d{3}(\D|$))/g,'').replace(',','.')):null,conta:iC>=0?(c[iC]||'').trim():'real'}));
+}
+async function importarArquivos(files){
+  const mapa=new Map();
+  for(const f of files){
+    if(/\.zip$/i.test(f.name)){ try{ for(const [k,v] of await lerZip(f)) mapa.set(k,v); }catch(err){ status('Não consegui abrir o ZIP '+f.name+'.',true); return; } }
+    else mapa.set((f.webkitRelativePath||f.name).split('/').slice(f.webkitRelativePath?1:0).join('/')||f.name,f);
+  }
+  // tira a pasta de fora (resultados-semana-AAAA-MM-DD/...) se o ZIP ou a pasta vierem com ela
+  const arq=new Map(); for(const [k,v] of mapa){ const partes=k.split('/').filter(x=>x&&!x.startsWith('.')&&x!=='__MACOSX'); if(k.includes('__MACOSX')) continue; const i=partes.findIndex(x=>/^\d{4}-\d{2}-\d{2}$/.test(x)); arq.set(i>=0?partes.slice(i).join('/'):partes[partes.length-1],v); }
+  let lista=[];
+  const json=[...arq.keys()].find(k=>/(^|\/)resultados\.json$/i.test(k));
+  if(json){ try{ lista=JSON.parse(await arq.get(json).text()); }catch(err){ lista=[]; } }
+  if(!lista.length){ const c=[...arq.keys()].find(k=>/\.csv$/i.test(k)); if(c) lista=lerCsv(await arq.get(c).text()); }
+  if(!lista.length){ status('Não achei a planilha (CSV) nem o resultados.json no que você escolheu.',true); return; }
+  status('Importando '+lista.length+' resultados…');
+  let novos=0, feitos=0, comPrint=0; const datas=[];
+  for(const x of lista){
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(x.data||'')||!x.aluno) continue;
+    const base=x.data+'/'+slugApp(x.aluno)+'-print';
+    const chave=[...arq.keys()].find(k=>k.startsWith(base+'.'));
+    const blob=chave?arq.get(chave):null; if(blob) comPrint++;
+    const it={data:x.data,aluno_id:x.aluno_id||null,nome_arte:x.nome_arte||null,nome:x.aluno,insta:x.instagram||null,valor:x.valor,simulada:x.conta==='simulada',fx:x.foco_x??null,fy:x.foco_y??null};
+    if(await aplicarResultado(it,blob)) novos++;
+    feitos++; datas.push(x.data);
+  }
+  if(datas.length){ const d=new Date(datas.sort()[0]+'T12:00:00'), seg=new Date(d); seg.setDate(d.getDate()-((d.getDay()+6)%7)); weekOffset=Math.min(0,Math.round((seg-mondayOf(0))/(7*864e5))); }
+  await doSave(); buildWeek(); await preloadUrls(); renderAll(); preview();
+  status(feitos+' resultado'+(feitos>1?'s':'')+' importado'+(feitos>1?'s':'')+' ('+comPrint+' com print)'+(novos?' · '+novos+' aluno'+(novos>1?'s':'')+' novo'+(novos>1?'s':'')+' na lista':'')+'. Confira os valores antes de gerar o vídeo.');
+}
+$('importArq').onchange=async e=>{ const f=[...e.target.files]; e.target.value=''; if(f.length) await importarArquivos(f); };
+$('importPasta').onchange=async e=>{ const f=[...e.target.files]; e.target.value=''; if(f.length) await importarArquivos(f); };

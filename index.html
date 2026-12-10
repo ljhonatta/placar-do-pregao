@@ -125,6 +125,9 @@
         <small>Cada dia tem o seu. Vira uma cena com o tempo bem grande antes dos resultados, um Story e uma linha na legenda. Deixe vazio se não bateu.</small></div>
       <p class="note">Marque quem operou, digite o valor com centavos (ex.: 1.274,50), envie o print e toque no resultado. O maior valor abre como Destaque do Dia. Os prints recebem uma melhoria automática de nitidez e contraste. Tudo é salvo sozinho neste aparelho.</p>
       <div class="ctrl appsync"><button type="button" id="puxarApp">Puxar resultados do app Trader School</button><small class="note" id="appInfo">Traz da aba Resultado do app os valores, prints e conta (real ou simulada) que os alunos salvaram nesta semana.</small></div>
+      <div class="ctrl appsync"><div class="radarRow"><label class="btn" for="importArq">Importar ZIP ou planilha baixada</label><label class="btn" for="importPasta">Importar pasta</label></div>
+        <input type="file" id="importArq" accept=".zip,.csv,.json,application/zip,text/csv" multiple hidden><input type="file" id="importPasta" webkitdirectory multiple hidden>
+        <small class="note">Escolha o ZIP de "Baixar prints" (ou a pasta já aberta, ou só a planilha). O Placar acha cada aluno, coloca valor, conta e print no dia certo.</small></div>
       <div class="list" id="list"></div>
       <div class="ctrl">
         <button type="button" id="add">Adicionar aluno</button>
