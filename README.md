@@ -120,3 +120,7 @@ O app busca a versão mais nova sempre que abre com internet. Ao publicar uma mu
 - O círculo do zoom é marcado lendo o print: com a chave da OpenAI salva, a IA lê primeiro; senão o leitor do aparelho procura o próprio valor do app no print (preferindo a linha do "Res. do Dia") e, se não ler o número, usa a linha do rótulo "Res. do Dia". O que não der para marcar aparece numa lista para conferir com um toque.
 - Vínculos fixos (`APELIDOS_ID`/`APELIDOS`): Keko = Kethersson, Felipe Alves (@96__wolf) = Felipe Amaral, Lucas (@lucas_rocha.giordani) = Lucas Rocha; Lucas Vinicius é outra pessoa. Conserto automático, uma vez, do que foi importado errado antes.
 - Celular: botão de importar abre Arquivos/Downloads (ZIP ou planilha); "Importar pasta" e arrastar ficam só no computador.
+
+## v5.12.4
+- Prints importados (ZIP/pasta/Puxar do app) entram no mesmo tamanho do anexo manual (máx. 1800 px + nitidez). As fotos originais de 12 MP travavam o celular (tela branca) ao gerar o vídeo parcial de quarta.
+- Ao abrir, os prints grandes que já estavam no aparelho são reduzidos uma vez (valores e círculos não mudam).

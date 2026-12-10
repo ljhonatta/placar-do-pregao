@@ -1,6 +1,6 @@
 /* Placar do Pregão — estado, painel, salvamento no aparelho, exportação e atualização do app. */
 'use strict';
-const APP_VERSION='5.12.3';
+const APP_VERSION='5.12.4';
 try{ document.getElementById('ver').textContent='v'+APP_VERSION; }catch(e){}
 
 /* ---------- turma padrão ---------- */
@@ -379,7 +379,7 @@ if('serviceWorker' in navigator&&location.protocol!=='file:'){
     setSaved('Salvo neste aparelho ✓');
   }catch(e){ setSaved('Sem salvamento neste modo',true); }
   await autoRestoreMarcos(); await consertarVinculos();
-  loaded=true; buildWeek(); await preloadUrls(); renderAll(); renderRemoved(); preview();
+  loaded=true; buildWeek(); await encolherPrints(); await preloadUrls(); renderAll(); renderRemoved(); preview();
 })();
 
 /* ---------- puxar do app Trader School (aba Resultado dos alunos) ----------
@@ -437,6 +437,20 @@ async function marcarCirculos(){
   if(fila.length){ await doSave(); renderAll(); preview(); }
   return conferir;
 }
+/* Print no tamanho de trabalho (máx. 1800 px + melhoria de nitidez), igual ao anexo manual.
+   Foto original de 12 MP do celular ocupa ~48 MB de memória cada: várias juntas travam o celular. */
+async function printLeve(blob){ const c=await toCanvas(blob,1800); try{ enhance(c); }catch(e){} const b=await toBlob(c); c.width=c.height=0; return b||blob; }
+/* Uma vez: reduz prints grandes que entraram por importações antigas (v5.11–5.12.3) */
+async function encolherPrints(){
+  try{ const chaves=new Set(); for(const v of Object.values(results)) for(const e of Object.values(v)) if(e.printKey) chaves.add(e.printKey);
+    let k=0, feitos=0;
+    for(const key of chaves){ k++; const b=await Store.getImg(key); if(!b||b.size<1200000) continue;
+      status('Otimizando prints para o celular… '+k+' de '+chaves.size);
+      try{ const nb=await printLeve(b); if(nb&&nb.size<b.size){ await Store.putImg(key,nb); const u=urls.get(key); if(u){ URL.revokeObjectURL(u); urls.delete(key); } feitos++; } }catch(e){}
+    }
+    if(feitos){ await preloadUrls(); renderAll(); preview(); status(feitos+' print'+(feitos>1?'s':'')+' otimizado'+(feitos>1?'s':'')+' (mais leve'+(feitos>1?'s':'')+' para gerar o vídeo).'); }
+  }catch(e){}
+}
 /* Lança um resultado na turma (acha ou cria o aluno). Devolve true se criou aluno novo. */
 async function aplicarResultado(it,blob){
   let r=acharAluno(it), novo=false;
@@ -450,6 +464,7 @@ async function aplicarResultado(it,blob){
   if(it.valor!=null&&it.valor!==''&&isFinite(Number(it.valor))&&!(e.value>0)){ e.value=Number(it.valor); e.imp=e.value; }
   e.on=true; if(it.simulada) e.sim=true; else delete e.sim;
   if(blob&&e.printKey){ blob=null; }
+  if(blob){ try{ blob=await printLeve(blob); }catch(err){} }
   if(blob){ e.autoFoco=true; if(it.fx!=null&&!(it.fx===.5&&it.fy===.5)&&it.fx>0&&it.fx<1){ e.focoApp=[it.fx,it.fy]; } else delete e.focoApp; }
   if(blob){ const key='app-'+r.id+'-'+it.data; await Store.putImg(key,blob); if(e.printKey&&e.printKey!==key) Store.delImg(e.printKey).catch(()=>{}); e.printKey=key; urls.delete(key); }
   return novo;
