@@ -110,3 +110,7 @@ O app busca a versão mais nova sempre que abre com internet. Ao publicar uma mu
 ## v5.12.0 · Importar o que foi baixado do app
 - No painel do dia, **Importar ZIP ou planilha baixada** aceita o ZIP de "Baixar prints (ZIP)" da aba Resultados da turma do app (não precisa descompactar), a planilha CSV sozinha ou as duas juntas. **Importar pasta** aceita a pasta já descompactada.
 - O Placar acha cada aluno (pelo vínculo com o app, pelo @, pelo nome ou apelido), cria quem ainda não está na turma e coloca valor, conta (real/simulada), zoom e print no dia certo. Depois abre a semana importada.
+
+## v5.12.1
+- Arraste e solte o ZIP, a pasta ou a planilha do app em qualquer lugar do Placar: importa sozinho.
+- Apelidos fixos (`APELIDOS` em js/app.js): Felipe Amaral no app = Felipe Alves (@96__wolf) no Placar.

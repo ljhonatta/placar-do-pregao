@@ -1,6 +1,6 @@
 /* Placar do Pregão — estado, painel, salvamento no aparelho, exportação e atualização do app. */
 'use strict';
-const APP_VERSION='5.12.0';
+const APP_VERSION='5.12.1';
 try{ document.getElementById('ver').textContent='v'+APP_VERSION; }catch(e){}
 
 /* ---------- turma padrão ---------- */
@@ -384,7 +384,10 @@ const APP_TS='https://zfbsrrlgnraokcbiaxol.supabase.co/functions/v1/resultados-p
 const normH=h=>String(h||'').toLowerCase().replace(/^@/,'').trim();
 const normN=n=>String(n||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z ]/g,' ').replace(/\s+/g,' ').trim();
 function dist(a,b){ const d=Array.from({length:a.length+1},(_,i)=>[i]); for(let j=1;j<=b.length;j++) d[0][j]=j; for(let i=1;i<=a.length;i++) for(let j=1;j<=b.length;j++) d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1),i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1]?d[i-2][j-2]+1:99); return d[a.length][b.length]; }
+// Mesma pessoa com nome diferente no app e no Placar: nome no app → @ do aluno no Placar
+const APELIDOS={'felipe amaral':'@96__wolf'};
 function acharAluno(it){
+  for(const nome of [it.nome,it.nome_arte]){ const h=APELIDOS[normN(nome)]; if(h){ const r=roster.find(x=>normH(x.handle)===normH(h)); if(r) return r; } }
   if(it.aluno_id){ const porId=roster.find(x=>x.appId===it.aluno_id); if(porId) return porId; }
   const h=normH(it.insta); if(h){ const porH=roster.find(x=>normH(x.handle)===h)||(h.length>=6?roster.find(x=>{ const xh=normH(x.handle); return xh.length>=6&&dist(xh,h)<=2; }):null); if(porH) return porH; }
   for(const nome of [it.nome_arte,it.nome]){ const b=normN(nome); if(!b) continue; const pb=b.split(' ');
@@ -497,3 +500,22 @@ async function importarArquivos(files){
 }
 $('importArq').onchange=async e=>{ const f=[...e.target.files]; e.target.value=''; if(f.length) await importarArquivos(f); };
 $('importPasta').onchange=async e=>{ const f=[...e.target.files]; e.target.value=''; if(f.length) await importarArquivos(f); };
+
+/* arrastar e soltar: ZIP, planilha ou a pasta inteira em qualquer lugar do Placar */
+async function lerEntrada(ent,cam,out){
+  if(ent.isFile){ const f=await new Promise((ok,er)=>ent.file(ok,er)); out.push(new File([f],f.name,{type:f.type,lastModified:f.lastModified})); Object.defineProperty(out[out.length-1],'webkitRelativePath',{value:cam+f.name}); return; }
+  if(ent.isDirectory){ const rd=ent.createReader(); let lote; do{ lote=await new Promise((ok,er)=>rd.readEntries(ok,er)); for(const e of lote) await lerEntrada(e,cam+ent.name+'/',out); }while(lote.length); }
+}
+let arrastando=0;
+addEventListener('dragenter',e=>{ if(![...(e.dataTransfer?.types||[])].includes('Files')) return; e.preventDefault(); arrastando++; document.body.classList.add('soltando'); });
+addEventListener('dragleave',()=>{ if(--arrastando<=0){ arrastando=0; document.body.classList.remove('soltando'); } });
+addEventListener('dragover',e=>{ if([...(e.dataTransfer?.types||[])].includes('Files')) e.preventDefault(); });
+addEventListener('drop',async e=>{
+  if(!e.dataTransfer?.files?.length) return; e.preventDefault(); arrastando=0; document.body.classList.remove('soltando');
+  if(e.target.closest&&e.target.closest('input[type=file]')) return;
+  const itens=[...e.dataTransfer.items].map(i=>i.webkitGetAsEntry&&i.webkitGetAsEntry()).filter(Boolean);
+  const arqs=[]; if(itens.some(i=>i.isDirectory)) for(const i of itens) await lerEntrada(i,'',arqs); else arqs.push(...e.dataTransfer.files);
+  const uteis=arqs.filter(f=>/\.(zip|csv|json|jpe?g|png|webp|heic)$/i.test(f.name));
+  if(!uteis.some(f=>/\.(zip|csv|json)$/i.test(f.name))){ status('Solte aqui o ZIP, a planilha ou a pasta baixados do app.',true); return; }
+  await importarArquivos(uteis);
+});
