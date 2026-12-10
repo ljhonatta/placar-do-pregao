@@ -111,7 +111,8 @@
       <summary>Imagens premium (OpenAI) <span class="note" id="aiState"></span></summary>
       <p class="note">Gera, uma vez só, o touro, o urso e o fundo de pregão no padrão preto e laranja. Elas entram na abertura do pregão, no painel de cotações, nas capas e no fundo dos stories. Ficam salvas só neste aparelho.</p>
       <label class="fl">Chave da API da OpenAI<input type="password" id="aiKey" autocomplete="off" placeholder="sk-..." spellcheck="false"></label>
-      <p class="note">A chave fica guardada só neste aparelho e vai direto para a OpenAI. Não cole a chave em conversas.</p>
+      <div class="radarRow"><button type="button" class="primary" id="aiSalvar">Salvar chave</button><button type="button" id="aiApagar">Apagar chave</button><small class="note" id="aiKeyMsg"></small></div>
+      <p class="note">A chave fica guardada só neste aparelho e vai direto para a OpenAI. Ela só é usada para achar o Res. do Dia no print e para gerar as imagens premium; não muda nenhum valor. Não cole a chave em conversas.</p>
       <div class="aigrid">
         <figure><img id="aiImg-bull" alt="Touro"><figcaption>Touro</figcaption><button type="button" class="aiGen" data-k="bull">Gerar touro</button><button type="button" class="link aiDel" data-k="bull">Remover</button></figure>
         <figure><img id="aiImg-bear" alt="Urso"><figcaption>Urso</figcaption><button type="button" class="aiGen" data-k="bear">Gerar urso</button><button type="button" class="link aiDel" data-k="bear">Remover</button></figure>

@@ -1,6 +1,6 @@
 /* Placar do Pregão — estado, painel, salvamento no aparelho, exportação e atualização do app. */
 'use strict';
-const APP_VERSION='5.12.2';
+const APP_VERSION='5.12.3';
 try{ document.getElementById('ver').textContent='v'+APP_VERSION; }catch(e){}
 
 /* ---------- turma padrão ---------- */
@@ -284,7 +284,12 @@ function renderRemoved(){ const box=$('removed'); if(!box) return; const o=orpha
   box.querySelectorAll('button[data-id]').forEach(b=>b.onclick=async()=>{ const nm=prompt('Nome do aluno a restaurar:',''); if(!nm) return; const av=await orphanAvatars(); roster.push({id:b.dataset.id,name:nm.trim(),handle:'@',avatar:null,avatarKey:av.length===1?av[0]:null}); save(); renderList(); renderRemoved(); preview(); status(nm.trim()+' restaurado com os resultados.'); }); }
 /* imagens premium (OpenAI) */
 try{ $('aiKey').value=localStorage.getItem('placar:openai')||''; }catch(e){}
-$('aiKey').addEventListener('change',()=>{ try{ localStorage.setItem('placar:openai',$('aiKey').value.trim()); }catch(e){} });
+function aiKeyMsg(){ let k=''; try{ k=(localStorage.getItem('placar:openai')||'').trim(); }catch(e){} $('aiKeyMsg').textContent=k?'Chave salva neste aparelho ✓ (termina em …'+k.slice(-4)+')':'Nenhuma chave salva'; }
+function aiSalvarChave(aviso){ const v=$('aiKey').value.trim(); if(!v){ aiKeyMsg(); return; } if(!/^sk-[\w-]{20,}$/.test(v)){ $('aiKeyMsg').textContent='Essa chave não parece certa (começa com sk-). Confira e cole de novo.'; return; } try{ localStorage.setItem('placar:openai',v); }catch(e){ $('aiKeyMsg').textContent='Não consegui salvar neste aparelho.'; return; } aiKeyMsg(); if(aviso) status('Chave da OpenAI salva neste aparelho ✓'); }
+$('aiKey').addEventListener('change',()=>aiSalvarChave(false));
+$('aiSalvar').onclick=()=>aiSalvarChave(true);
+$('aiApagar').onclick=()=>{ try{ localStorage.removeItem('placar:openai'); }catch(e){} $('aiKey').value=''; aiKeyMsg(); status('Chave da OpenAI apagada deste aparelho.'); };
+aiKeyMsg();
 function aiThumbs(){ let n=0; ['bull','bear','bg'].forEach(k=>{ const im=$('aiImg-'+k), b=document.querySelector(`.aiDel[data-k="${k}"]`); if(AIIMG[k]){ n++; im.src=AIURL[k]||''; b.hidden=false; } else { im.removeAttribute('src'); b.hidden=true; } }); $('aiState').textContent=n?'('+n+' de 3 prontas)':'(opcional)'; }
 document.querySelectorAll('.aiGen').forEach(bt=>bt.onclick=async()=>{ const key=$('aiKey').value.trim(); if(!key){ status('Cole a chave da API da OpenAI no campo, aqui no app.',true); $('aiKey').focus(); return; }
   try{ localStorage.setItem('placar:openai',key); }catch(e){} const k=bt.dataset.k, old=bt.textContent; document.querySelectorAll('.aiGen').forEach(b=>b.disabled=true); bt.textContent='Gerando… (até 1 min)'; status('Gerando a imagem na OpenAI…');
