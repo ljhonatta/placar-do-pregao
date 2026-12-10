@@ -1,6 +1,6 @@
 /* Placar do Pregão — estado, painel, salvamento no aparelho, exportação e atualização do app. */
 'use strict';
-const APP_VERSION='5.12.1';
+const APP_VERSION='5.12.2';
 try{ document.getElementById('ver').textContent='v'+APP_VERSION; }catch(e){}
 
 /* ---------- turma padrão ---------- */
@@ -373,7 +373,7 @@ if('serviceWorker' in navigator&&location.protocol!=='file:'){
     if(navigator.storage&&navigator.storage.persist) navigator.storage.persist().catch(()=>{});
     setSaved('Salvo neste aparelho ✓');
   }catch(e){ setSaved('Sem salvamento neste modo',true); }
-  await autoRestoreMarcos();
+  await autoRestoreMarcos(); await consertarVinculos();
   loaded=true; buildWeek(); await preloadUrls(); renderAll(); renderRemoved(); preview();
 })();
 
@@ -384,10 +384,20 @@ const APP_TS='https://zfbsrrlgnraokcbiaxol.supabase.co/functions/v1/resultados-p
 const normH=h=>String(h||'').toLowerCase().replace(/^@/,'').trim();
 const normN=n=>String(n||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z ]/g,' ').replace(/\s+/g,' ').trim();
 function dist(a,b){ const d=Array.from({length:a.length+1},(_,i)=>[i]); for(let j=1;j<=b.length;j++) d[0][j]=j; for(let i=1;i<=a.length;i++) for(let j=1;j<=b.length;j++) d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1),i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1]?d[i-2][j-2]+1:99); return d[a.length][b.length]; }
-// Mesma pessoa com nome diferente no app e no Placar: nome no app → @ do aluno no Placar
-const APELIDOS={'felipe amaral':'@96__wolf'};
+// Mesma pessoa com nome diferente no app e no Placar (código do app ou nome no app → @ no Placar).
+// null = pessoa diferente: nunca juntar com alguém da turma só pelo primeiro nome (Lucas Vinicius não é o Lucas Rocha).
+const APELIDOS_ID={'91362086-e4b2-46d9-8554-cf42b52fe94f':'@96__wolf','f75b9ae5-b41f-45eb-a3a6-407ff6b0bd51':'@khetersson','56027262-8861-4a78-998b-aecd2aacaa03':'@lucas_rocha.giordani','801c5127-6c2c-4ea1-9bd5-1bd1cc055987':null};
+const APELIDOS={'felipe amaral':'@96__wolf','kethersson walyson rodrigues de amorim alvez':'@khetersson','kethersson':'@khetersson','lucas rocha':'@lucas_rocha.giordani','lucas vinicius':null};
+const ID_POR_APELIDO={'@96__wolf':'91362086-e4b2-46d9-8554-cf42b52fe94f','@khetersson':'f75b9ae5-b41f-45eb-a3a6-407ff6b0bd51','@lucas_rocha.giordani':'56027262-8861-4a78-998b-aecd2aacaa03'};
+function apelido(it){
+  if(it.aluno_id&&it.aluno_id in APELIDOS_ID) return {h:APELIDOS_ID[it.aluno_id]};
+  for(const nome of [it.nome,it.nome_arte]){ const k=normN(nome); if(k&&k in APELIDOS) return {h:APELIDOS[k]}; }
+  return null;
+}
 function acharAluno(it){
-  for(const nome of [it.nome,it.nome_arte]){ const h=APELIDOS[normN(nome)]; if(h){ const r=roster.find(x=>normH(x.handle)===normH(h)); if(r) return r; } }
+  const ap=apelido(it);
+  if(ap&&ap.h){ const r=roster.find(x=>normH(x.handle)===normH(ap.h)); if(r) return r; }
+  if(ap&&ap.h===null){ const alvo=normN(it.nome); return roster.find(x=>(it.aluno_id&&x.appId===it.aluno_id)||normN(x.name)===alvo)||null; }
   if(it.aluno_id){ const porId=roster.find(x=>x.appId===it.aluno_id); if(porId) return porId; }
   const h=normH(it.insta); if(h){ const porH=roster.find(x=>normH(x.handle)===h)||(h.length>=6?roster.find(x=>{ const xh=normH(x.handle); return xh.length>=6&&dist(xh,h)<=2; }):null); if(porH) return porH; }
   for(const nome of [it.nome_arte,it.nome]){ const b=normN(nome); if(!b) continue; const pb=b.split(' ');
@@ -398,16 +408,44 @@ function acharAluno(it){
     if(r) return r; }
   return null;
 }
+/* Depois de importar: lê cada print para o círculo do zoom cair em cima do Res. do Dia */
+async function marcarCirculos(){
+  if(typeof readPrint!=='function') return;
+  const fila=[]; for(const [d,v] of Object.entries(results)) for(const [id,e] of Object.entries(v)) if(e.autoFoco&&e.printKey) fila.push([d,id,e]);
+  let k=0; const conferir=[];
+  for(const [d,id,e] of fila){
+    k++; const r=roster.find(x=>x.id===id); status('Marcando o círculo no resultado '+k+' de '+fila.length+(r?' ('+r.name+')':'')+'…');
+    try{
+      const u=await urlFor(e.printKey); if(!u) continue;
+      const im=new Image(); im.src=u; await im.decode();
+      let rd=null, temIA=false; try{ temIA=!!(localStorage.getItem('placar:openai')||'').trim(); }catch(err){}
+      // com a chave da OpenAI: a IA lê primeiro (aguenta foto torta); vale se achar o mesmo valor do app
+      if(temIA&&typeof aiRead==='function'){ try{ const ia=await withTimeout(aiRead(im,localStorage.getItem('placar:openai').trim()),45000,'IA'); if(ia&&ia.fx!=null&&(!(e.value>0)||Math.abs(ia.value-e.value)<1)) rd=ia; }catch(err){} }
+      if(!rd&&e.value>0&&typeof ocrLocalizar==='function'){ try{ const lc=await ocrLocalizar(im,e.value); if(lc) rd={fx:lc.fx,fy:lc.fy,value:0}; }catch(err){} }
+      if(!rd&&!(e.value>0)) try{ rd=await readPrint(im); }catch(err){}
+      if(rd&&rd.fx!=null){ e.fx=rd.fx; e.fy=rd.fy; }
+      else{ if(e.focoApp){ e.fx=e.focoApp[0]; e.fy=e.focoApp[1]; } if(r) conferir.push(r.name+' '+d.slice(8,10)+'/'+d.slice(5,7)); }
+      if(rd&&rd.value>0&&!(e.value>0)) e.value=rd.value;
+    }catch(err){}
+    delete e.autoFoco; delete e.focoApp;
+  }
+  if(fila.length){ await doSave(); renderAll(); preview(); }
+  return conferir;
+}
 /* Lança um resultado na turma (acha ou cria o aluno). Devolve true se criou aluno novo. */
 async function aplicarResultado(it,blob){
   let r=acharAluno(it), novo=false;
   if(!r){ r={id:'u'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:(it.nome_arte||it.nome||'Aluno').trim(),handle:it.insta?'@'+normH(it.insta):'@',avatar:null,avatarKey:null}; roster.push(r); novo=true; }
   if(it.aluno_id) r.appId=it.aluno_id; if(it.insta&&(!r.handle||r.handle==='@')) r.handle='@'+normH(it.insta);
   if(!results[it.data]) results[it.data]={};
-  const e=results[it.data][r.id]||(results[it.data][r.id]={value:0,on:false,fx:.8,fy:.66,printKey:null});
-  if(it.valor!=null&&it.valor!==''&&isFinite(Number(it.valor))) e.value=Number(it.valor);
+  // já estava salvo (de uma importação anterior ou lançado à mão): não repete nem desfaz ajustes; só completa o que faltar
+  const ja=results[it.data][r.id];
+  if(ja&&ja.on&&ja.printKey&&ja.value>0){ const v=Number(it.valor); if(ja.imp!=null&&isFinite(v)&&v>0&&ja.imp!==v&&ja.value===ja.imp){ ja.value=v; ja.imp=v; } aplicarResultado.pulados++; return novo; }
+  const e=ja||(results[it.data][r.id]={value:0,on:false,fx:.8,fy:.66,printKey:null});
+  if(it.valor!=null&&it.valor!==''&&isFinite(Number(it.valor))&&!(e.value>0)){ e.value=Number(it.valor); e.imp=e.value; }
   e.on=true; if(it.simulada) e.sim=true; else delete e.sim;
-  if(it.fx!=null&&!(it.fx===.5&&it.fy===.5)){ e.fx=it.fx; e.fy=it.fy; }
+  if(blob&&e.printKey){ blob=null; }
+  if(blob){ e.autoFoco=true; if(it.fx!=null&&!(it.fx===.5&&it.fy===.5)&&it.fx>0&&it.fx<1){ e.focoApp=[it.fx,it.fy]; } else delete e.focoApp; }
   if(blob){ const key='app-'+r.id+'-'+it.data; await Store.putImg(key,blob); if(e.printKey&&e.printKey!==key) Store.delImg(e.printKey).catch(()=>{}); e.printKey=key; urls.delete(key); }
   return novo;
 }
@@ -423,13 +461,15 @@ async function puxarDoApp(){
     localStorage.setItem('placar:appToken',tk);
     const {resultados:lista=[]}=await resp.json();
     if(!lista.length){ status('Nenhum aluno salvou resultado no app nesta semana.'); return; }
-    let novos=0, feitos=0, semPrint=0;
+    let novos=0, feitos=0, semPrint=0; aplicarResultado.pulados=0;
     for(const it of lista){
       let blob=null; if(it.print_url){ try{ blob=await (await fetch(it.print_url)).blob(); }catch(err){ semPrint++; } }
       if(await aplicarResultado(it,blob)) novos++;
       feitos++;
     }
     await doSave(); buildWeek(); await preloadUrls(); renderAll(); preview();
+    const conf=await marcarCirculos()||[];
+    if(conf.length) setTimeout(()=>status('Confira o círculo (toque no Res. do Dia no print) de: '+conf.join(', ')+'.',true),4000);
     status(feitos+' resultado'+(feitos>1?'s':'')+' puxado'+(feitos>1?'s':'')+' do app'+(novos?' · '+novos+' aluno'+(novos>1?'s':'')+' novo'+(novos>1?'s':'')+' na lista':'')+(semPrint?' · '+semPrint+' print'+(semPrint>1?'s':'')+' não baixou':'')+'. Confira os valores antes de gerar o vídeo.');
   }catch(err){ status('Sem conexão com o app Trader School.',true); }
   finally{ btn.disabled=false; }
@@ -455,7 +495,7 @@ async function lerZip(file){
     const ini=loc+30+dv.getUint16(loc+26,true)+dv.getUint16(loc+28,true), dados=buf.subarray(ini,ini+tam);
     let blob;
     if(metodo===0) blob=new Blob([dados]);
-    else if(metodo===8) blob=await new Response(new Blob([dados]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob();
+    else if(metodo===8){ if(typeof DecompressionStream==='undefined') throw new Error('este aparelho não abre ZIP compactado; atualize o sistema ou importe a pasta/planilha'); blob=await new Response(new Blob([dados]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob(); }
     else continue;
     out.set(nome,blob);
   }
@@ -473,7 +513,7 @@ function lerCsv(txt){
 async function importarArquivos(files){
   const mapa=new Map();
   for(const f of files){
-    if(/\.zip$/i.test(f.name)){ try{ for(const [k,v] of await lerZip(f)) mapa.set(k,v); }catch(err){ status('Não consegui abrir o ZIP '+f.name+'.',true); return; } }
+    if(/\.zip$/i.test(f.name)){ try{ for(const [k,v] of await lerZip(f)) mapa.set(k,v); }catch(err){ status('Não consegui abrir o ZIP '+f.name+(err&&err.message?' ('+err.message+')':'')+'.',true); return; } }
     else mapa.set((f.webkitRelativePath||f.name).split('/').slice(f.webkitRelativePath?1:0).join('/')||f.name,f);
   }
   // tira a pasta de fora (resultados-semana-AAAA-MM-DD/...) se o ZIP ou a pasta vierem com ela
@@ -484,7 +524,7 @@ async function importarArquivos(files){
   if(!lista.length){ const c=[...arq.keys()].find(k=>/\.csv$/i.test(k)); if(c) lista=lerCsv(await arq.get(c).text()); }
   if(!lista.length){ status('Não achei a planilha (CSV) nem o resultados.json no que você escolheu.',true); return; }
   status('Importando '+lista.length+' resultados…');
-  let novos=0, feitos=0, comPrint=0; const datas=[];
+  let novos=0, feitos=0, comPrint=0; const datas=[]; aplicarResultado.pulados=0;
   for(const x of lista){
     if(!/^\d{4}-\d{2}-\d{2}$/.test(x.data||'')||!x.aluno) continue;
     const base=x.data+'/'+slugApp(x.aluno)+'-print';
@@ -496,7 +536,9 @@ async function importarArquivos(files){
   }
   if(datas.length){ const d=new Date(datas.sort()[0]+'T12:00:00'), seg=new Date(d); seg.setDate(d.getDate()-((d.getDay()+6)%7)); weekOffset=Math.min(0,Math.round((seg-mondayOf(0))/(7*864e5))); }
   await doSave(); buildWeek(); await preloadUrls(); renderAll(); preview();
-  status(feitos+' resultado'+(feitos>1?'s':'')+' importado'+(feitos>1?'s':'')+' ('+comPrint+' com print)'+(novos?' · '+novos+' aluno'+(novos>1?'s':'')+' novo'+(novos>1?'s':'')+' na lista':'')+'. Confira os valores antes de gerar o vídeo.');
+  const conf=await marcarCirculos()||[];
+  const pul=aplicarResultado.pulados||0; feitos-=pul;
+  status((feitos?feitos+' resultado'+(feitos>1?'s':'')+' novo'+(feitos>1?'s':''):'Nenhum resultado novo')+(pul?' · '+pul+' já estava'+(pul>1?'m':'')+' salvo'+(pul>1?'s':'')+' (não repeti)':'')+(novos?' · '+novos+' aluno'+(novos>1?'s':'')+' novo'+(novos>1?'s':'')+' na lista':'')+'.'+(conf.length?' Confira o círculo (toque no Res. do Dia no print) de: '+conf.join(', ')+'.':' Círculos marcados no Res. do Dia.'),!!conf.length);
 }
 $('importArq').onchange=async e=>{ const f=[...e.target.files]; e.target.value=''; if(f.length) await importarArquivos(f); };
 $('importPasta').onchange=async e=>{ const f=[...e.target.files]; e.target.value=''; if(f.length) await importarArquivos(f); };
@@ -519,3 +561,32 @@ addEventListener('drop',async e=>{
   if(!uteis.some(f=>/\.(zip|csv|json)$/i.test(f.name))){ status('Solte aqui o ZIP, a planilha ou a pasta baixados do app.',true); return; }
   await importarArquivos(uteis);
 });
+
+/* v5.12.2: desfaz vínculos errados de importações anteriores (uma vez por aparelho) */
+async function consertarVinculos(){
+  try{ if(localStorage.getItem('placar:fixVinculos')==='1') return;
+    let mudou=false;
+    const mover=(de,para)=>{ for(const v of Object.values(results)){ if(v[de.id]){ if(v[de.id].on||v[de.id].value>0||v[de.id].printKey||!v[para.id]) v[para.id]=v[de.id]; delete v[de.id]; mudou=true; } } };
+    // a) Lucas Rocha recebeu resultados do Lucas Vinicius
+    const VIN='801c5127-6c2c-4ea1-9bd5-1bd1cc055987', rocha=roster.find(x=>normH(x.handle)==='lucas_rocha.giordani');
+    if(rocha){
+      const doVin=Object.entries(results).filter(([,v])=>v[rocha.id]&&String(v[rocha.id].printKey||'').startsWith('app-'+rocha.id+'-'));
+      if(rocha.appId===VIN||doVin.length){
+        let vin=roster.find(x=>x!==rocha&&(x.appId===VIN||normN(x.name)==='lucas vinicius'));
+        if(!vin){ vin={id:'u'+Date.now().toString(36)+'lv',name:'Lucas Vinicius',handle:'@',avatar:null,avatarKey:null}; roster.push(vin); }
+        vin.appId=VIN; if(rocha.appId===VIN) delete rocha.appId;
+        for(const [,v] of doVin){ v[vin.id]=v[rocha.id]; delete v[rocha.id]; }
+        mudou=true;
+      }
+    }
+    // b) Kethersson e Felipe Amaral criados à parte: junta no Keko e no Felipe Alves
+    for(const [h,nomes] of [['@khetersson',['kethersson walyson rodrigues de amorim alvez','kethersson']],['@96__wolf',['felipe amaral']]]){
+      const alvo=roster.find(x=>normH(x.handle)===normH(h)); if(!alvo) continue;
+      for(const dup of roster.filter(x=>x!==alvo&&(nomes.includes(normN(x.name))||x.appId===ID_POR_APELIDO[h]))){
+        mover(dup,alvo); if(dup.appId) alvo.appId=dup.appId; roster.splice(roster.indexOf(dup),1); mudou=true;
+      }
+    }
+    localStorage.setItem('placar:fixVinculos','1');
+    if(mudou){ await doSave(); setTimeout(()=>status('Arrumei os vínculos: Keko = Kethersson, Felipe Alves = Felipe Amaral, e o Lucas Vinicius saiu do Lucas Rocha. Confira a semana.'),1800); }
+  }catch(e){}
+}

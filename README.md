@@ -114,3 +114,9 @@ O app busca a versão mais nova sempre que abre com internet. Ao publicar uma mu
 ## v5.12.1
 - Arraste e solte o ZIP, a pasta ou a planilha do app em qualquer lugar do Placar: importa sozinho.
 - Apelidos fixos (`APELIDOS` em js/app.js): Felipe Amaral no app = Felipe Alves (@96__wolf) no Placar.
+
+## v5.12.2 · Importação sem repetir e círculo no Res. do Dia
+- Importar de novo a mesma semana (ex.: quarta/quinta e depois o fechamento no sábado) só acrescenta o que é novo. O que já está salvo, inclusive valor ou círculo ajustados à mão, não muda.
+- O círculo do zoom é marcado lendo o print: com a chave da OpenAI salva, a IA lê primeiro; senão o leitor do aparelho procura o próprio valor do app no print (preferindo a linha do "Res. do Dia") e, se não ler o número, usa a linha do rótulo "Res. do Dia". O que não der para marcar aparece numa lista para conferir com um toque.
+- Vínculos fixos (`APELIDOS_ID`/`APELIDOS`): Keko = Kethersson, Felipe Alves (@96__wolf) = Felipe Amaral, Lucas (@lucas_rocha.giordani) = Lucas Rocha; Lucas Vinicius é outra pessoa. Conserto automático, uma vez, do que foi importado errado antes.
+- Celular: botão de importar abre Arquivos/Downloads (ZIP ou planilha); "Importar pasta" e arrastar ficam só no computador.

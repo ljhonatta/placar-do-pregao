@@ -64,3 +64,39 @@ async function readPrint(img,log){ OCRLOG=log||null; let r=null; const errs=[]; 
     if(!(r&&r.value>0)){ if(key) log&&log('Tentando o leitor do aparelho…'); try{ r=await ocrAuto(img); }catch(e){ errs.push('leitor: '+(e&&e.message||e)); } }
   } finally{ OCRLOG=null; }
   if(r&&r.value>0) return r; if(errs.length) throw new Error(errs.join(' · ')); return null; }
+
+/* acha no print onde está um valor já conhecido (ex.: 1044 → "1.044,00") e devolve o centro dele (fx, fy de 0 a 1).
+   Se o valor aparece mais de uma vez (Resultado Total, Lucro Bruto…), prefere o da linha do "Res. do Dia". */
+function ocrLocalizar(img,valor){ return run(async()=>{ const alvo=String(Math.round(Math.abs(valor)*100)); if(alvo.length<3) return null;
+  const W0=imgW(img), H0=imgH(img), w=await ocrWorker();
+  const dig=t=>String(t||'').replace(/[Oo]/g,'0').replace(/[lI|]/g,'1').replace(/S(?=\d)/g,'5').replace(/[^\d]/g,'');
+  // imagem toda e faixas ampliadas da metade direita (onde fica o painel de resultado)
+  const faixas=[[W0*.3,H0*.25,W0*.7,H0*.5],[W0*.3,0,W0*.7,H0*.5],[W0*.3,H0*.5,W0*.7,H0*.5],[0,H0*.25,W0*.6,H0*.5]];
+  const cortes=MOBILE?[[0,0,W0,H0],...faixas.slice(0,2)]:[[0,0,W0,H0],...faixas];
+  let melhor=null, rotuloDia=null;
+  for(const [ci,[sx,sy,sw,sh]] of cortes.entries()){
+    const sc=Math.min(2.5,(MOBILE?1600:2200)/Math.max(sw,sh)), cv=ocrCanvas(img,sx,sy,sw,sh,sc);
+    for(const psm of (ci===0&&!MOBILE?['11','6']:['11'])){
+      await w.setParameters({tessedit_pageseg_mode:psm,tessedit_char_whitelist:''});
+      let data; try{ ({data}=await withTimeout(w.recognize(cv),MOBILE?60000:40000,'a leitura do print demorou demais')); }catch(e){ ocrReset(); throw e; }
+      const ws=data.words||[];
+      for(let i=0;i<ws.length;i++){ for(const par of [[ws[i]],[ws[i],ws[i+1]]]){ if(!par[par.length-1]) continue; const d=dig(par.map(x=>x.text).join('')); if(!(d===alvo||(d.length>alvo.length&&d.endsWith(alvo)&&d.length-alvo.length<=2))) continue;
+        const com=par.filter(x=>/\d/.test(x.text)), bb={x0:Math.min(...com.map(x=>x.bbox.x0)),x1:Math.max(...com.map(x=>x.bbox.x1)),y0:Math.min(...com.map(x=>x.bbox.y0)),y1:Math.max(...com.map(x=>x.bbox.y1))};
+        const cy=(bb.y0+bb.y1)/2, h=Math.max(6,bb.y1-bb.y0);
+        const rotulo=ws.filter(x=>x.bbox.x1<=bb.x0+2&&Math.abs((x.bbox.y0+x.bbox.y1)/2-cy)<h*.9).map(x=>x.text).join(' ');
+        const nota=(/d[il1][a4]\b/i.test(rotulo)?10:0)+(/r[e3]s/i.test(rotulo)?4:0)-(/total|bruto|l[íi]quido|lucro|preju/i.test(rotulo)?6:0);
+        const c={fx:(sx+((bb.x0+bb.x1)/2)/sc)/W0, fy:(sy+cy/sc)/H0, nota};
+        if(!melhor||c.nota>melhor.nota||(c.nota===melhor.nota&&c.fx>melhor.fx)) melhor=c;
+        break; } }
+      if(melhor&&melhor.nota>=10) return melhor;
+      // valor ilegível (verde pequeno): acha o rótulo "Res. do Dia" e usa a coluna dos valores das linhas vizinhas (0,00 / R$0,00)
+      if(!melhor&&!rotuloDia){ for(let i=0;i<ws.length;i++){ const wd=ws[i]; if(!/^d[il1][a4]\b/i.test(wd.text)) continue;
+          const cy=(wd.bbox.y0+wd.bbox.y1)/2, h=Math.max(6,wd.bbox.y1-wd.bbox.y0);
+          const antes=ws.filter(x=>x.bbox.x1<=wd.bbox.x0+2&&wd.bbox.x0-x.bbox.x1<h*6&&Math.abs((x.bbox.y0+x.bbox.y1)/2-cy)<h*.8).map(x=>x.text).join(' ');
+          if(!/r[e3]s/i.test(antes)) continue;
+          const viz=ws.filter(x=>/\d/.test(x.text)&&x.bbox.x0>wd.bbox.x1&&Math.abs((x.bbox.y0+x.bbox.y1)/2-cy)<h*4).sort((p,q)=>Math.abs((p.bbox.y0+p.bbox.y1)/2-cy)-Math.abs((q.bbox.y0+q.bbox.y1)/2-cy));
+          const vx=viz.length?(viz[0].bbox.x0+viz[0].bbox.x1)/2:wd.bbox.x1+h*5;
+          rotuloDia={fx:(sx+vx/sc)/W0, fy:(sy+cy/sc)/H0, nota:8}; break; } }
+    }
+  }
+  return melhor||rotuloDia; }); }
