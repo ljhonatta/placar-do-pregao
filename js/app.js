@@ -1,6 +1,6 @@
 /* Placar do Pregão — estado, painel, salvamento no aparelho, exportação e atualização do app. */
 'use strict';
-const APP_VERSION='5.13.0';
+const APP_VERSION='5.14.0';
 try{ document.getElementById('ver').textContent='v'+APP_VERSION; }catch(e){}
 
 /* ---------- turma padrão ---------- */
@@ -380,6 +380,9 @@ if('serviceWorker' in navigator&&location.protocol!=='file:'){
   }catch(e){ setSaved('Sem salvamento neste modo',true); }
   await autoRestoreMarcos(); await consertarVinculos();
   loaded=true; buildWeek(); await encolherPrints(); await preloadUrls(); renderAll(); renderRemoved(); preview();
+  // veio do botão "Abrir o Placar" do admin: guarda a chave neste aparelho, tira do endereço e já puxa a semana
+  const con=location.hash.match(/^#conectar=([\w%.~-]{8,300})$/);
+  if(con){ history.replaceState(null,'',location.pathname+location.search); try{ localStorage.setItem('placar:appToken',decodeURIComponent(con[1])); await puxarDoApp(); return; }catch(e){} }
   try{ const tk=localStorage.getItem('placar:appToken'); if(tk&&navigator.onLine){ const av=avisoTurma(await puxarTurma(tk)); if(av) status(av); } }catch(e){}
 })();
 
@@ -455,7 +458,7 @@ async function encolherPrints(){
 /* Lança um resultado na turma (acha ou cria o aluno). Devolve true se criou aluno novo. */
 async function aplicarResultado(it,blob){
   let r=acharAluno(it), novo=false;
-  if(!r){ r={id:'u'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:(it.nome_arte||it.nome||'Aluno').trim(),handle:it.insta?'@'+normH(it.insta):'@',avatar:null,avatarKey:null}; roster.push(r); novo=true; }
+  if(!r){ r={id:'u'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:nomeCerto(it.nome||it.nome_arte)||'Aluno',handle:it.insta?'@'+normH(it.insta):'@',avatar:null,avatarKey:null}; roster.push(r); novo=true; }
   if(it.aluno_id) r.appId=it.aluno_id; if(it.insta&&(!r.handle||r.handle==='@')) r.handle='@'+normH(it.insta);
   if(!results[it.data]) results[it.data]={};
   // já estava salvo (de uma importação anterior ou lançado à mão): não repete nem desfaz ajustes; só completa o que faltar
@@ -470,6 +473,8 @@ async function aplicarResultado(it,blob){
   if(blob){ const key='app-'+r.id+'-'+it.data; await Store.putImg(key,blob); if(e.printKey&&e.printKey!==key) Store.delImg(e.printKey).catch(()=>{}); e.printKey=key; urls.delete(key); }
   return novo;
 }
+/* nome igual ao do cadastro, sem o que está entre parênteses e sem palavra toda maiúscula */
+const nomeCerto=n=>String(n||'').replace(/\([^)]*\)?/g,' ').trim().split(/\s+/).map((p,i)=>i&&/^(d[aeo]s?|e)$/i.test(p)?p.toLowerCase():p===p.toUpperCase()||p===p.toLowerCase()?p.charAt(0).toUpperCase()+p.slice(1).toLowerCase():p).join(' ');
 /* Alunos novos: entram sozinhos na turma, com a foto da arte de boas-vindas (guardada só neste aparelho).
    Cada um entra uma vez só: quem foi removido da turma não volta. */
 const ARROBAS={'2fd22b2c-7f19-42b8-a598-738c35c97421':'@hildman.bastos','6cad41a3-800d-4404-8072-9bef7fee8cdb':'@ramberson_oliveira'};
@@ -483,10 +488,13 @@ async function puxarTurma(tk){
   const resp=await fetch(APP_TS+'?turma=1',{headers:{'x-placar-token':tk}}); if(!resp.ok) return [];
   const {alunos=[]}=await resp.json(), novos=[]; let mudou=false;
   for(const a of alunos){
-    const ids=a.ids||[a.aluno_id], n=normN(a.nome), pn=n.split(' ');
+    const nome=nomeCerto(a.nome), ids=a.ids||[a.aluno_id], n=normN(nome), pn=n.split(' ');
     let r=roster.find(x=>ids.includes(x.appId))||roster.find(x=>normN(x.name)===n)
       ||roster.find(x=>{ if(!/^u/.test(x.id)||x.appId) return false; const px=normN(x.name).split(' '); return px[0]===pn[0]&&(px.length===1||pn.length===1); });
-    if(!r){ if(vistos[a.aluno_id]) continue; r={id:'u'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:a.nome.trim(),handle:'@',avatar:null,avatarKey:null}; roster.push(r); novos.push(r.name.split(' ')[0]); mudou=true; }
+    // quem entrou pelo app fica com o nome do cadastro; se você trocar o nome aqui depois, o seu fica
+    if(r&&/^u/.test(r.id)&&(!r.nomeApp||r.name===r.nomeApp)&&(r.name!==nome||r.nomeApp!==nome)){ r.name=nome; r.nomeApp=nome; mudou=true; }
+    if(a.novo===false) continue;
+    if(!r){ if(vistos[a.aluno_id]) continue; r={id:'u'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:nome,nomeApp:nome,handle:'@',avatar:null,avatarKey:null}; roster.push(r); novos.push(r.name.split(' ')[0]); mudou=true; }
     if(!r.appId){ r.appId=a.aluno_id; mudou=true; }
     if((!r.handle||r.handle==='@')&&ARROBAS[a.aluno_id]){ r.handle=ARROBAS[a.aluno_id]; mudou=true; }
     if(!r.avatarKey&&!r.avatar&&a.arte_url){ try{ const b=await fotoDaArte(a.arte_url), key=newKey('a'); await Store.putImg(key,b); r.avatarKey=key; mudou=true; }catch(e){} }
@@ -500,7 +508,7 @@ const avisoTurma=n=>n.length?(n.length>1?'Alunos novos na turma: ':'Aluno novo n
 
 async function puxarDoApp(){
   let tk=localStorage.getItem('placar:appToken');
-  if(!tk){ tk=(prompt('Cole a chave do app Trader School. Ela fica guardada só neste aparelho.','')||'').trim(); if(!tk) return; }
+  if(!tk){ tk=(prompt('Cole a chave do app Trader School (no admin: Resultados da turma > Abrir o Placar > Copiar a chave). Ela fica guardada só neste aparelho.','')||'').trim(); if(!tk) return; }
   const mon=mondayOf(weekOffset), sab=new Date(mon); sab.setDate(mon.getDate()+5);
   const btn=$('puxarApp'); btn.disabled=true; status('Buscando no app os resultados da semana…');
   try{

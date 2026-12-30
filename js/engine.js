@@ -88,11 +88,13 @@ function fitF(c,s,maxW,mk,size,sp=0,min=14){ let z=size; while(tw(c,s,mk(z),sp)>
 function ellip(c,s,maxW,font){ c.font=font; if(c.measureText(s).width<=maxW) return s; while(s.length>1&&c.measureText(s+'…').width>maxW) s=s.slice(0,-1); return s+'…'; }
 const iw=i=>i.naturalWidth||i.width, ih=i=>i.naturalHeight||i.height;
 function cover(c,img,x,y,w,h){ const sc=Math.max(w/iw(img),h/ih(img)), dw=iw(img)*sc, dh=ih(img)*sc; c.drawImage(img,x+(w-dw)/2,y+(h-dh)/2,dw,dh); }
-function focusXY(img,x,y,w,h,p,fx,fy){ const sc=Math.max(w/iw(img),h/ih(img)), dw=iw(img)*sc, dh=ih(img)*sc, dx=x+(w-dw)/2, dy=y+(h-dh)/2, Px=dx+fx*dw, Py=dy+fy*dh, z=1+1.3*p;
+/* quanto o print aproxima no resultado: pouco, para o gráfico continuar aparecendo (a lupa mostra o valor) */
+const ZOOM=.2;
+function focusXY(img,x,y,w,h,p,fx,fy){ const sc=Math.max(w/iw(img),h/ih(img)), dw=iw(img)*sc, dh=ih(img)*sc, dx=x+(w-dw)/2, dy=y+(h-dh)/2, Px=dx+fx*dw, Py=dy+fy*dh, z=1+ZOOM*p;
   let tx=Px+(x+w/2-Px)*p, ty=Py+(y+h/2-Py)*p; tx=clamp(tx, x+w-(dx+dw-Px)*z, x-(dx-Px)*z); ty=clamp(ty, y+h-(dy+dh-Py)*z, y-(dy-Py)*z); return [tx,ty]; }
 function coverFocus(c,img,x,y,w,h,p,fx,fy){
   const sc=Math.max(w/iw(img),h/ih(img)), dw=iw(img)*sc, dh=ih(img)*sc;
-  const dx=x+(w-dw)/2, dy=y+(h-dh)/2, Px=dx+fx*dw, Py=dy+fy*dh, z=1+1.3*p;
+  const dx=x+(w-dw)/2, dy=y+(h-dh)/2, Px=dx+fx*dw, Py=dy+fy*dh, z=1+ZOOM*p;
   let tx=Px+(x+w/2-Px)*p, ty=Py+(y+h/2-Py)*p;
   tx=clamp(tx, x+w-(dx+dw-Px)*z, x-(dx-Px)*z); ty=clamp(ty, y+h-(dy+dh-Py)*z, y-(dy-Py)*z);
   c.save(); c.translate(tx,ty); c.scale(z,z); c.translate(-Px,-Py); c.drawImage(img,dx,dy,dw,dh); c.restore();
@@ -416,7 +418,7 @@ function cardIn(c,u,i,cy,k,tilt){ const m=D.motion, sd=i%2?1:-1;
   c.translate(540,cy+(1-k)*140); c.rotate(tilt); c.translate(-540,-cy); }
 /* lupa: entra pelo canto, para sobre o "Res. do Dia" e amplia o valor */
 function magnifier(c,s,px,py,pw,ph,zp,u){ const a=eo(seg(u,1.45,2.05))*(1-eo(seg(u,3.7,4.2))); if(a<=0) return;
-  const R=Math.min(200,pw*.27), [tx,ty]=focusXY(s._p,px,py,pw,ph,Math.max(zp,.001),s.fx,s.fy), lx=tx+(1-a)*(pw*.7)+Math.sin(u*2.2)*6*a, ly=ty+(1-a)*(ph*.75)+Math.cos(u*1.8)*5*a, mag=1.3;
+  const R=Math.min(135,pw*.18), [tx,ty]=focusXY(s._p,px,py,pw,ph,Math.max(zp,.001),s.fx,s.fy), lx=tx+(1-a)*(pw*.7)+Math.sin(u*2.2)*6*a, ly=ty+(1-a)*(ph*.75)+Math.cos(u*1.8)*5*a, mag=2.2/(1+ZOOM);
   c.save(); c.globalAlpha*=Math.min(1,a*1.6);
   c.save(); shadowOn(c,40,22,.45); c.beginPath(); c.arc(lx,ly,R+12,0,7); c.fillStyle='#111'; c.fill(); shadowOff(c); c.restore();
   c.save(); c.beginPath(); c.arc(lx,ly,R,0,7); c.clip(); c.fillStyle='#fff'; c.fillRect(lx-R,ly-R,2*R,2*R);
