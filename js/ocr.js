@@ -62,21 +62,46 @@ async function readPrint(img,log){ OCRLOG=log||null; let r=null; const errs=[]; 
   try{
     if(key){ log&&log('Lendo o print com IA…'); try{ r=await withTimeout(aiRead(img,key),45000,'a IA demorou demais'); }catch(e){ errs.push('IA: '+(e&&e.message||e)); } }
     if(!(r&&r.value>0)){ if(key) log&&log('Tentando o leitor do aparelho…'); try{ r=await ocrAuto(img); }catch(e){ errs.push('leitor: '+(e&&e.message||e)); } }
+    // a IA lê bem o valor, mas erra o lugar: a posição vem sempre da busca do valor no próprio print
+    if(r&&r.value>0&&/IA/.test(r.src||'')){ log&&log('Marcando o valor no print…'); let lc=null; try{ lc=await ocrLocalizar(img,r.value); }catch(e){} r.fx=lc?lc.fx:null; r.fy=lc?lc.fy:null; }
   } finally{ OCRLOG=null; }
   if(r&&r.value>0) return r; if(errs.length) throw new Error(errs.join(' · ')); return null; }
 
 /* acha no print onde está um valor já conhecido (ex.: 1044 → "1.044,00") e devolve o centro dele (fx, fy de 0 a 1).
    Se o valor aparece mais de uma vez (Resultado Total, Lucro Bruto…), prefere o da linha do "Res. do Dia". */
-function ocrLocalizar(img,valor){ return run(async()=>{ const alvo=String(Math.round(Math.abs(valor)*100)); if(alvo.length<3) return null;
+/* recorte para foto de tela: ignora o azul do fundo e compara cada ponto com o que está em volta (brilho e reflexo deixam de atrapalhar) */
+function ocrCanvasLocal(src,sx,sy,sw,sh,scale){ const c=document.createElement('canvas'); c.width=Math.max(8,Math.round(sw*scale)); c.height=Math.max(8,Math.round(sh*scale)); const g=c.getContext('2d'); g.imageSmoothingQuality='high'; g.drawImage(src,sx,sy,sw,sh,0,0,c.width,c.height);
+  const W=c.width, H=c.height, id=g.getImageData(0,0,W,H), d=id.data, L=new Float32Array(W*H), I=new Float64Array((W+1)*(H+1)); for(let i=0,j=0;j<L.length;i+=4,j++) L[j]=Math.max(d[i],d[i+1]);
+  for(let y=0;y<H;y++){ let s=0; for(let x=0;x<W;x++){ s+=L[y*W+x]; I[(y+1)*(W+1)+x+1]=I[y*(W+1)+x+1]+s; } }
+  const R=Math.round(Math.max(W,H)/70); for(let y=0;y<H;y++) for(let x=0;x<W;x++){ const x0=Math.max(0,x-R), x1=Math.min(W,x+R+1), y0=Math.max(0,y-R), y1=Math.min(H,y+R+1), m=(I[y1*(W+1)+x1]-I[y0*(W+1)+x1]-I[y1*(W+1)+x0]+I[y0*(W+1)+x0])/((x1-x0)*(y1-y0)), v=Math.max(0,Math.min(255,255-(L[y*W+x]-m-8)*3)), i=(y*W+x)*4; d[i]=d[i+1]=d[i+2]=v; d[i+3]=255; }
+  g.putImageData(id,0,0); return c; }
+/* inclinação da foto da tela, em graus: direção que mais aparece nas linhas quase horizontais (grade do gráfico, botões, painel) */
+function anguloDoPrint(img){ const W=imgW(img), H=imgH(img), s=Math.min(1,700/Math.max(W,H)), w=Math.round(W*s), h=Math.round(H*s), c=document.createElement('canvas'); c.width=w; c.height=h; const g=c.getContext('2d'); g.imageSmoothingQuality='high'; g.drawImage(img,0,0,w,h);
+  const d=g.getImageData(0,0,w,h).data, L=new Float32Array(w*h); for(let i=0,j=0;j<L.length;i+=4,j++) L[j]=.3*d[i]+.59*d[i+1]+.11*d[i+2];
+  const N=81, hist=new Float32Array(N); // -40° a +40°
+  for(let y=1;y<h-1;y++) for(let x=1;x<w-1;x++){ const p=y*w+x, gx=L[p-w+1]+2*L[p+1]+L[p+w+1]-L[p-w-1]-2*L[p-1]-L[p+w-1], gy=L[p+w-1]+2*L[p+w]+L[p+w+1]-L[p-w-1]-2*L[p-w]-L[p-w+1], m=Math.hypot(gx,gy); if(m<60) continue;
+    let a=Math.atan2(-gx,gy)*180/Math.PI; if(a>90) a-=180; if(a<-90) a+=180; const k=Math.round(a)+40; if(k>=0&&k<N) hist[k]+=Math.min(m,300); }
+  let best=40, bv=-1; for(let k=2;k<N-2;k++){ const v=hist[k-2]*.5+hist[k-1]+hist[k]+hist[k+1]+hist[k+2]*.5; if(v>bv){ bv=v; best=k; } } return best-40; }
+/* gira a foto (graus) numa tela maior e devolve também como voltar um ponto dela para a foto original */
+function girar(img,graus,escala=1){ const W=imgW(img), H=imgH(img), a=graus*Math.PI/180, co=Math.cos(a), si=Math.sin(a), w=Math.ceil((Math.abs(W*co)+Math.abs(H*si))*escala), h=Math.ceil((Math.abs(W*si)+Math.abs(H*co))*escala), c=document.createElement('canvas'); c.width=w; c.height=h;
+  const g=c.getContext('2d'); g.fillStyle='#101216'; g.fillRect(0,0,w,h); g.imageSmoothingQuality='high'; g.translate(w/2,h/2); g.rotate(a); g.scale(escala,escala); g.drawImage(img,-W/2,-H/2);
+  return {c,volta:r=>{ const x=(r.fx*w-w/2)/escala, y=(r.fy*h-h/2)/escala; return Object.assign({},r,{fx:(x*co+y*si+W/2)/W, fy:(-x*si+y*co+H/2)/H}); }}; }
+/* procura o valor na foto como veio e, se não achar com certeza, na foto endireitada */
+function ocrLocalizar(img,valor){ return run(async()=>{ let inc=0; try{ inc=anguloDoPrint(img); }catch(e){}
+  const dentro=r=>r&&r.fx>0&&r.fx<1&&r.fy>0&&r.fy<1?r:null, tent=[]; if(Math.abs(inc)<4) tent.push([0,1,false,true],[-inc,1,true,true],[0,1,false],[-inc,1,true]); else tent.push([-inc,1,true,true],[-inc,1,false,true],[-inc,1,true],[-inc,1,false]);
+  let melhor=null; for(const [g,esc,loc,rapido] of tent){ let r; if(!g&&esc===1) r=dentro(await procurarValor(img,valor,loc,rapido)); else { const t=girar(img,g,esc), q=await procurarValor(t.c,valor,loc,rapido); t.c.width=0; r=q?dentro(t.volta(q)):null; }
+    if(r&&(!melhor||r.nota>melhor.nota)) melhor=r; if(melhor&&melhor.nota>=8) break; }
+  return melhor; }); }
+async function procurarValor(img,valor,local,rapido){ const alvo=String(Math.round(Math.abs(valor)*100)); if(alvo.length<3) return null;
   const W0=imgW(img), H0=imgH(img), w=await ocrWorker();
   const dig=t=>String(t||'').replace(/[Oo]/g,'0').replace(/[lI|]/g,'1').replace(/S(?=\d)/g,'5').replace(/[^\d]/g,'');
   // imagem toda e faixas ampliadas da metade direita (onde fica o painel de resultado)
   const faixas=[[W0*.3,H0*.25,W0*.7,H0*.5],[W0*.3,0,W0*.7,H0*.5],[W0*.3,H0*.5,W0*.7,H0*.5],[0,H0*.25,W0*.6,H0*.5]];
-  const cortes=MOBILE?[[0,0,W0,H0],...faixas.slice(0,2)]:[[0,0,W0,H0],...faixas];
+  const cortes=rapido?[[0,0,W0,H0]]:MOBILE?[[0,0,W0,H0],...faixas.slice(0,2)]:[[0,0,W0,H0],...faixas];
   let melhor=null, rotuloDia=null;
   for(const [ci,[sx,sy,sw,sh]] of cortes.entries()){
-    const sc=Math.min(2.5,(MOBILE?1600:2200)/Math.max(sw,sh)), cv=ocrCanvas(img,sx,sy,sw,sh,sc);
-    for(const psm of (ci===0&&!MOBILE?['11','6']:['11'])){
+    const sc=Math.min(2.5,(MOBILE?1600:2200)/Math.max(sw,sh)), cv=(local?ocrCanvasLocal:ocrCanvas)(img,sx,sy,sw,sh,sc);
+    for(const psm of (ci===0&&!MOBILE&&!rapido?['11','6']:['11'])){
       await w.setParameters({tessedit_pageseg_mode:psm,tessedit_char_whitelist:''});
       let data; try{ ({data}=await withTimeout(w.recognize(cv),MOBILE?60000:40000,'a leitura do print demorou demais')); }catch(e){ ocrReset(); throw e; }
       const ws=data.words||[];
@@ -99,4 +124,4 @@ function ocrLocalizar(img,valor){ return run(async()=>{ const alvo=String(Math.r
           rotuloDia={fx:(sx+vx/sc)/W0, fy:(sy+cy/sc)/H0, nota:8}; break; } }
     }
   }
-  return melhor||rotuloDia; }); }
+  return melhor||rotuloDia; }

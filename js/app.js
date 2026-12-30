@@ -1,6 +1,6 @@
 /* Placar do Pregão — estado, painel, salvamento no aparelho, exportação e atualização do app. */
 'use strict';
-const APP_VERSION='5.14.1';
+const APP_VERSION='5.15.0';
 try{ document.getElementById('ver').textContent='v'+APP_VERSION; }catch(e){}
 
 /* ---------- turma padrão ---------- */
@@ -54,14 +54,14 @@ async function takePrint(r,file){
   const day=curDay, e=entry(day,r.id);
   let c, raw=null; try{ status('Melhorando o print…'); c=await toCanvas(file,1800); try{ raw=document.createElement('canvas'); raw.width=c.width; raw.height=c.height; raw.getContext('2d').drawImage(c,0,0); }catch(e2){ raw=null; } await sleep(10); enhance(c); }catch(err){ status('Não consegui abrir essa imagem. Tente um print em JPG ou PNG.',true); return; }
   const blob=await toBlob(c), key=newKey('p'); await Store.putImg(key,blob); urls.set(key,URL.createObjectURL(blob));
-  const old=e.printKey; e.printKey=key; e.on=true; e.fx=.8; e.fy=.66; if(old) Store.delImg(old).catch(()=>{});
+  const old=e.printKey; e.printKey=key; e.on=true; e.fx=e.fy=.5; e.semPonto=true; if(old) Store.delImg(old).catch(()=>{});
   save(); renderList();
   const row=document.querySelector(`[data-id="${r.id}"] .fbox`); if(row) row.scrollIntoView({block:'center',behavior:'smooth'});
   if(typeof readPrint!=='function'){ rmsg(r,'Agora toque no valor do Res. do Dia no print de '+r.name+'.',true); return; }
   rmsg(r,'Lendo o valor no print de '+r.name+'…');
   try{ let src=raw||c; try{ const u=URL.createObjectURL(file), im=new Image(); im.src=u; await im.decode(); src=im; setTimeout(()=>URL.revokeObjectURL(u),60000); }catch(e3){}
     const rd=await readPrint(src,m=>rmsg(r,m)); if(e.printKey!==key) return;
-    if(rd&&rd.value>0){ e.value=rd.value; if(rd.fx!=null){ e.fx=rd.fx; e.fy=rd.fy; } e.on=true; save(); renderList(); preview(r.id); rmsg(r,'Valor lido no '+rd.src+' de '+r.name+': '+brl(rd.value)+'. Confira no campo. Se não for esse, toque no valor certo no print.'); }
+    if(rd&&rd.value>0){ e.value=rd.value; if(rd.fx!=null){ e.fx=rd.fx; e.fy=rd.fy; delete e.semPonto; } e.on=true; save(); renderList(); preview(r.id); rmsg(r,'Valor lido no '+rd.src+' de '+r.name+': '+brl(rd.value)+'. Confira no campo. Se não for esse, toque no valor certo no print.'); }
     else rmsg(r,'Não achei o Res. do Dia nesse print. Toque no valor dele no print de '+r.name+'.',true); }
   catch(err){ rmsg(r,'Não consegui ler o print de '+r.name+' ('+(err&&err.message||err)+'). Toque no valor no print ou digite.',true); }
 }
@@ -207,7 +207,7 @@ function renderList(){
       <div class="field"><label for="v-${r.id}">Resultado do dia (R$)</label><input type="text" class="val-in" inputmode="decimal" id="v-${r.id}" placeholder="0,00" autocomplete="off"></div>
       <label class="chk simchk"><input type="checkbox" class="sim-in" ${e.sim?'checked':''}> <span>Conta simulada</span> <small>só marque se o aluno ainda opera no simulador</small></label>
       <div class="files"><label class="btn${ps?'':' need'}">${ps?'✓ Trocar print':'Enviar print'}<input type="file" accept="image/*" class="fp" hidden></label><label class="btn">${r.avatarKey||r.avatar?'Trocar foto':'Enviar foto'}<input type="file" accept="image/*" class="fa" hidden></label><button type="button" class="rm">Remover da turma</button></div>
-      ${ps?`<div class="focus"><span class="flab">Toque no valor do <b>Res. do Dia</b> pra marcar o zoom e ler o número · <button type="button" class="link readv">Ler valor do print</button></span><p class="ocrmsg" aria-live="polite" hidden></p><div class="fbox"><img alt="Print de ${esc(r.name)}: toque no resultado"><span class="mark" style="left:${e.fx*100}%;top:${e.fy*100}%"></span></div></div>`:''}`;
+      ${ps?`<div class="focus"><span class="flab">Toque no valor do <b>Res. do Dia</b> pra marcar o zoom e ler o número · <button type="button" class="link readv">Ler valor do print</button></span><p class="ocrmsg" aria-live="polite" hidden></p><div class="fbox"><img alt="Print de ${esc(r.name)}: toque no resultado"><span class="mark" ${e.semPonto?'hidden':''} style="left:${e.fx*100}%;top:${e.fy*100}%"></span></div></div>`:''}`;
     L.appendChild(row);
     const q=s=>row.querySelector(s);
     if(av) q('.thumb').src=av; if(ps) q('.fbox img').src=ps;
@@ -220,9 +220,9 @@ function renderList(){
     q('.sim-in').addEventListener('change',ev=>{ e.sim=ev.target.checked; if(!e.sim) delete e.sim; save(); preview(r.id); status(r.name+(ev.target.checked?' marcado como conta simulada neste dia.':' volta a aparecer como conta real.')); });
     q('.on-in').addEventListener('change',ev=>{ e.on=ev.target.checked; row.classList.toggle('on',e.on); save(); renderTabs(); preview(); });
     if(ps) q('.readv').addEventListener('click',async()=>{ const im=q('.fbox img'), pk=e.printKey; rmsg(r,'Lendo o valor no print de '+r.name+'…'); try{ if(!im.complete) await im.decode(); const rd=await readPrint(im,m=>rmsg(r,m)); if(e.printKey!==pk) return;
-      if(rd&&rd.value>0){ e.value=rd.value; if(rd.fx!=null){ e.fx=rd.fx; e.fy=rd.fy; } e.on=true; save(); renderList(); preview(r.id); rmsg(r,'Valor lido no '+rd.src+' de '+r.name+': '+brl(rd.value)+'. Confira no campo.'); }
+      if(rd&&rd.value>0){ e.value=rd.value; if(rd.fx!=null){ e.fx=rd.fx; e.fy=rd.fy; delete e.semPonto; } e.on=true; save(); renderList(); preview(r.id); rmsg(r,'Valor lido no '+rd.src+' de '+r.name+': '+brl(rd.value)+'. Confira no campo.'); }
       else rmsg(r,'Não achei o valor nesse print. Toque no número do Res. do Dia ou digite.',true); }catch(err){ rmsg(r,'Não consegui ler o print ('+(err&&err.message||err)+'). Toque no número ou digite.',true); } });
-    if(ps) q('.fbox img').addEventListener('click',ev=>{ const b=ev.currentTarget.getBoundingClientRect(); e.fx=clamp((ev.clientX-b.left)/b.width,0,1); e.fy=clamp((ev.clientY-b.top)/b.height,0,1); const m=q('.mark'); m.style.left=e.fx*100+'%'; m.style.top=e.fy*100+'%'; save(); rmsg(r,'Zoom marcado. Lendo o valor…'); preview(r.id);
+    if(ps) q('.fbox img').addEventListener('click',ev=>{ const b=ev.currentTarget.getBoundingClientRect(); e.fx=clamp((ev.clientX-b.left)/b.width,0,1); e.fy=clamp((ev.clientY-b.top)/b.height,0,1); const m=q('.mark'); m.style.left=e.fx*100+'%'; m.style.top=e.fy*100+'%'; m.hidden=false; delete e.semPonto; delete e.autoFoco; save(); rmsg(r,'Zoom marcado. Lendo o valor…'); preview(r.id);
       const im=ev.currentTarget, pk=e.printKey; if(typeof ocrAt==='function') ocrAt(im,e.fx,e.fy).then(rd=>{ if(e.printKey!==pk) return; if(rd&&rd.value>0){ e.value=rd.value; e.on=true; const vi=document.querySelector(`[data-id="${r.id}"] .val-in`); if(vi) vi.value=brlInput(e.value); save(); renderTabs(); preview(r.id); rmsg(r,'Valor lido no print de '+r.name+': '+brl(rd.value)+'. Confira no campo.'); } else rmsg(r,'Zoom marcado no print de '+r.name+'. Não consegui ler o número aqui; digite o valor.',true); }).catch(()=>rmsg(r,'Zoom marcado no print de '+r.name+'.')); });
     q('.fp').addEventListener('change',ev=>{ const f=ev.target.files[0]; ev.target.value=''; if(f) takePrint(r,f); });
     q('.fa').addEventListener('change',ev=>{ const f=ev.target.files[0]; ev.target.value=''; if(f) takeAvatar(r,f); });
@@ -367,6 +367,9 @@ if('serviceWorker' in navigator&&location.protocol!=='file:'){
   }).catch(()=>{});
 }
 
+/* uma vez: refaz o ponto dos prints desta semana, que podiam estar fora do valor */
+function reverCirculos(){ try{ if(localStorage.getItem('placar:fixCirculos')==='1') return; const de=iso(mondayOf(0)); for(const [d,v] of Object.entries(results)) if(d>=de) for(const e of Object.values(v)) if(e.on&&e.printKey&&!e.autoFoco) e.autoFoco='rever'; localStorage.setItem('placar:fixCirculos','1'); }catch(e){} }
+
 /* ---------- início ---------- */
 (async()=>{
   curDay=todayTab(); buildWeek(); renderAll();
@@ -378,12 +381,12 @@ if('serviceWorker' in navigator&&location.protocol!=='file:'){
     if(navigator.storage&&navigator.storage.persist) navigator.storage.persist().catch(()=>{});
     setSaved('Salvo neste aparelho ✓');
   }catch(e){ setSaved('Sem salvamento neste modo',true); }
-  await autoRestoreMarcos(); await consertarVinculos();
+  await autoRestoreMarcos(); await consertarVinculos(); reverCirculos();
   loaded=true; buildWeek(); await encolherPrints(); await preloadUrls(); renderAll(); renderRemoved(); preview();
   // veio do botão "Abrir o Placar" do admin: guarda a chave neste aparelho, tira do endereço e já puxa a semana
   const con=location.hash.match(/^#conectar=([\w%.~-]{8,300})$/);
   if(con){ history.replaceState(null,'',location.pathname+location.search); try{ localStorage.setItem('placar:appToken',decodeURIComponent(con[1])); await puxarDoApp(); return; }catch(e){} }
-  try{ const tk=localStorage.getItem('placar:appToken'); if(tk&&navigator.onLine) await puxarDoApp(); /* conectado: ao abrir, já puxa turma, fotos, prints e valores da semana, cada um no seu dia */ }catch(e){}
+  try{ const tk=localStorage.getItem('placar:appToken'); if(tk&&navigator.onLine) await puxarDoApp(); const cf=await marcarCirculos(); if(cf&&cf.length) status('Toque no valor do Res. do Dia no print de: '+cf.join(', ')+'.',true); /* conectado: ao abrir, já puxa turma, fotos, prints e valores da semana, cada um no seu dia */ }catch(e){}
 })();
 
 /* ---------- puxar do app Trader School (aba Resultado dos alunos) ----------
@@ -427,16 +430,15 @@ async function marcarCirculos(){
     try{
       const u=await urlFor(e.printKey); if(!u) continue;
       const im=new Image(); im.src=u; await im.decode();
-      let rd=null, temIA=false; try{ temIA=!!(localStorage.getItem('placar:openai')||'').trim(); }catch(err){}
-      // com a chave da OpenAI: a IA lê primeiro (aguenta foto torta); vale se achar o mesmo valor do app
-      if(temIA&&typeof aiRead==='function'){ try{ const ia=await withTimeout(aiRead(im,localStorage.getItem('placar:openai').trim()),45000,'IA'); if(ia&&ia.fx!=null&&(!(e.value>0)||Math.abs(ia.value-e.value)<1)) rd=ia; }catch(err){} }
-      if(!rd&&e.value>0&&typeof ocrLocalizar==='function'){ try{ const lc=await ocrLocalizar(im,e.value); if(lc) rd={fx:lc.fx,fy:lc.fy,value:0}; }catch(err){} }
-      if(!rd&&!(e.value>0)) try{ rd=await readPrint(im); }catch(err){}
-      if(rd&&rd.fx!=null){ e.fx=rd.fx; e.fy=rd.fy; }
-      else{ if(e.focoApp){ e.fx=e.focoApp[0]; e.fy=e.focoApp[1]; } if(r) conferir.push(r.name+' '+d.slice(8,10)+'/'+d.slice(5,7)); }
+      let rd=null, lc=null;
+      if(!(e.value>0)) try{ rd=await readPrint(im); if(rd&&rd.fx!=null) lc=rd; }catch(err){}
+      const v=e.value||(rd&&rd.value)||0; if(!lc&&v&&typeof ocrLocalizar==='function') try{ lc=await ocrLocalizar(im,v); }catch(err){}
+      if(!e.autoFoco) continue; // a pessoa tocou no print enquanto lia: vale o toque dela
+      if(lc&&lc.fx!=null){ e.fx=lc.fx; e.fy=lc.fy; delete e.semPonto; }
+      else { if(e.autoFoco!=='rever'){ e.fx=e.fy=.5; e.semPonto=true; } if(r) conferir.push(r.name+' '+d.slice(8,10)+'/'+d.slice(5,7)); } // sem certeza do lugar: sem bolinha, em vez de marcar errado
       if(rd&&rd.value>0&&!(e.value>0)) e.value=rd.value;
     }catch(err){}
-    delete e.autoFoco; delete e.focoApp;
+    delete e.autoFoco; delete e.focoApp; await doSave();
   }
   if(fila.length){ await doSave(); renderAll(); preview(); }
   return conferir;
@@ -469,7 +471,7 @@ async function aplicarResultado(it,blob){
   e.on=true; if(it.simulada) e.sim=true; else delete e.sim;
   if(blob&&e.printKey){ blob=null; }
   if(blob){ try{ blob=await printLeve(blob); }catch(err){} }
-  if(blob){ e.autoFoco=true; if(it.fx!=null&&!(it.fx===.5&&it.fy===.5)&&it.fx>0&&it.fx<1){ e.focoApp=[it.fx,it.fy]; } else delete e.focoApp; }
+  if(blob) e.autoFoco=true; // o ponto que vem do app é só o enquadramento da arte, não o lugar do valor
   if(blob){ const key='app-'+r.id+'-'+it.data; await Store.putImg(key,blob); if(e.printKey&&e.printKey!==key) Store.delImg(e.printKey).catch(()=>{}); e.printKey=key; urls.delete(key); }
   return novo;
 }

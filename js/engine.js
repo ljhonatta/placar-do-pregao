@@ -417,7 +417,7 @@ function cardIn(c,u,i,cy,k,tilt){ const m=D.motion, sd=i%2?1:-1;
   if(m==='zoomin'){ const q=eo(seg(u,0,.6)), z=1.45-.45*q; c.translate(540,cy); c.scale(z,z); c.rotate((1-q)*.05*sd); c.translate(-540,-cy); return; }
   c.translate(540,cy+(1-k)*140); c.rotate(tilt); c.translate(-540,-cy); }
 /* lupa: entra pelo canto, para sobre o "Res. do Dia" e amplia o valor */
-function magnifier(c,s,px,py,pw,ph,zp,u){ const a=eo(seg(u,1.45,2.05))*(1-eo(seg(u,3.7,4.2))); if(a<=0) return;
+function magnifier(c,s,px,py,pw,ph,zp,u){ if(s.semPonto) return; const a=eo(seg(u,1.45,2.05))*(1-eo(seg(u,3.7,4.2))); if(a<=0) return;
   const R=Math.min(135,pw*.18), [tx,ty]=focusXY(s._p,px,py,pw,ph,Math.max(zp,.001),s.fx,s.fy), lx=tx+(1-a)*(pw*.7)+Math.sin(u*2.2)*6*a, ly=ty+(1-a)*(ph*.75)+Math.cos(u*1.8)*5*a, mag=2.2/(1+ZOOM);
   c.save(); c.globalAlpha*=Math.min(1,a*1.6);
   c.save(); shadowOn(c,40,22,.45); c.beginPath(); c.arc(lx,ly,R+12,0,7); c.fillStyle='#111'; c.fill(); shadowOff(c); c.restore();
@@ -952,7 +952,7 @@ async function prepare(){
   await loadLogo();
   if(MODE==='parcial'){ await prepareParcial(); S=[]; }
   else if(MODE==='week'){ WK=computeWeek(); await Promise.all(WK.rank.map(async s=>{ s._a=await getImg(avatarSrc(s),420); s._ab=tiny(s._a,24); })); S=[]; }
-  else { const list=roster.map(r=>{ const e=entry(curDay,r.id); return {...r,value:e.value,on:e.on,sim:!!e.sim,fx:e.fx,fy:e.fy,print:printSrc(curDay,r.id,e),avatar:avatarSrc(r)}; }).filter(s=>s.on);
+  else { const list=roster.map(r=>{ const e=entry(curDay,r.id); return {...r,value:e.value,on:e.on,sim:!!e.sim,fx:e.fx,fy:e.fy,semPonto:!!e.semPonto,print:printSrc(curDay,r.id,e),avatar:avatarSrc(r)}; }).filter(s=>s.on);
     if(list.length){ let top=0; list.forEach((s,k)=>{ if(s.value>list[top].value) top=k; }); S=[list[top],...list.filter((_,k)=>k!==top)]; } else S=[];
     await Promise.all(S.map(async s=>{ s._p=await getImg(s.print,1500); s._a=await getImg(s.avatar,420); s._pt=tiny(s._p,16); s._at=tiny(s._a,10); s._ab=tiny(s._a,24); s._ag=s._a; })); }
   SCENES=buildScenes();
