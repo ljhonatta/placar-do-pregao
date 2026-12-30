@@ -1,6 +1,6 @@
 /* Placar do Pregão — estado, painel, salvamento no aparelho, exportação e atualização do app. */
 'use strict';
-const APP_VERSION='5.14.0';
+const APP_VERSION='5.14.1';
 try{ document.getElementById('ver').textContent='v'+APP_VERSION; }catch(e){}
 
 /* ---------- turma padrão ---------- */
@@ -383,7 +383,7 @@ if('serviceWorker' in navigator&&location.protocol!=='file:'){
   // veio do botão "Abrir o Placar" do admin: guarda a chave neste aparelho, tira do endereço e já puxa a semana
   const con=location.hash.match(/^#conectar=([\w%.~-]{8,300})$/);
   if(con){ history.replaceState(null,'',location.pathname+location.search); try{ localStorage.setItem('placar:appToken',decodeURIComponent(con[1])); await puxarDoApp(); return; }catch(e){} }
-  try{ const tk=localStorage.getItem('placar:appToken'); if(tk&&navigator.onLine){ const av=avisoTurma(await puxarTurma(tk)); if(av) status(av); } }catch(e){}
+  try{ const tk=localStorage.getItem('placar:appToken'); if(tk&&navigator.onLine) await puxarDoApp(); /* conectado: ao abrir, já puxa turma, fotos, prints e valores da semana, cada um no seu dia */ }catch(e){}
 })();
 
 /* ---------- puxar do app Trader School (aba Resultado dos alunos) ----------
@@ -483,6 +483,13 @@ async function fotoDaArte(url){
   const bmp=await createImageBitmap(await resp.blob()), k=bmp.width/1080, R=222, c=document.createElement('canvas'); c.width=c.height=520; // círculo da foto na arte, sem pegar as bandeiras
   c.getContext('2d').drawImage(bmp,(749.78-R)*k,(520.39-R)*k,2*R*k,2*R*k,0,0,520,520); if(bmp.close) bmp.close(); return toBlob(c);
 }
+async function fotoDoPerfil(url){ const resp=await fetch(url); if(!resp.ok) throw new Error('foto');
+  const bmp=await createImageBitmap(await resp.blob()), l=Math.min(bmp.width,bmp.height), m=l*.94, c=document.createElement('canvas'); c.width=c.height=Math.min(520,Math.round(m));
+  c.getContext('2d').drawImage(bmp,(bmp.width-m)/2,(bmp.height-m)/2,m,m,0,0,c.width,c.height); if(bmp.close) bmp.close(); return toBlob(c); }
+async function porFoto(r,a){ // só para quem está sem foto: primeiro a da arte de boas-vindas, senão a do perfil no app
+  if(r.avatarKey||r.avatar) return false;
+  for(const [url,fn] of [[a.arte_url,fotoDaArte],[a.foto_url,fotoDoPerfil]]) if(url) try{ const b=await fn(url), key=newKey('a'); await Store.putImg(key,b); r.avatarKey=key; return true; }catch(e){}
+  return false; }
 async function puxarTurma(tk){
   let vistos={}; try{ vistos=JSON.parse(localStorage.getItem('placar:turmaVista')||'{}')||{}; }catch(e){}
   const resp=await fetch(APP_TS+'?turma=1',{headers:{'x-placar-token':tk}}); if(!resp.ok) return [];
@@ -493,11 +500,11 @@ async function puxarTurma(tk){
       ||roster.find(x=>{ if(!/^u/.test(x.id)||x.appId) return false; const px=normN(x.name).split(' '); return px[0]===pn[0]&&(px.length===1||pn.length===1); });
     // quem entrou pelo app fica com o nome do cadastro; se você trocar o nome aqui depois, o seu fica
     if(r&&/^u/.test(r.id)&&(!r.nomeApp||r.name===r.nomeApp)&&(r.name!==nome||r.nomeApp!==nome)){ r.name=nome; r.nomeApp=nome; mudou=true; }
-    if(a.novo===false) continue;
+    if(a.novo===false){ if(r&&await porFoto(r,a)) mudou=true; continue; }
     if(!r){ if(vistos[a.aluno_id]) continue; r={id:'u'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:nome,nomeApp:nome,handle:'@',avatar:null,avatarKey:null}; roster.push(r); novos.push(r.name.split(' ')[0]); mudou=true; }
     if(!r.appId){ r.appId=a.aluno_id; mudou=true; }
     if((!r.handle||r.handle==='@')&&ARROBAS[a.aluno_id]){ r.handle=ARROBAS[a.aluno_id]; mudou=true; }
-    if(!r.avatarKey&&!r.avatar&&a.arte_url){ try{ const b=await fotoDaArte(a.arte_url), key=newKey('a'); await Store.putImg(key,b); r.avatarKey=key; mudou=true; }catch(e){} }
+    if(await porFoto(r,a)) mudou=true;
     vistos[a.aluno_id]=1;
   }
   if(mudou){ await doSave(); await preloadUrls(); renderList(); renderRemoved(); preview(); }
@@ -520,13 +527,16 @@ async function puxarDoApp(){
     if(!lista.length){ status((turma?turma+' ':'')+'Nenhum aluno salvou resultado no app nesta semana.'); return; }
     let novos=0, feitos=0, semPrint=0; aplicarResultado.pulados=0;
     for(const it of lista){
-      let blob=null; if(it.print_url){ try{ blob=await (await fetch(it.print_url)).blob(); }catch(err){ semPrint++; } }
+      const jaTem=(()=>{ const x=acharAluno(it), e=x&&results[it.data]&&results[it.data][x.id]; return !!(e&&e.on&&e.printKey&&e.value>0); })(); // já salvo aqui: não baixa o print de novo
+      let blob=null; if(it.print_url&&!jaTem){ try{ blob=await (await fetch(it.print_url)).blob(); }catch(err){ semPrint++; } }
       if(await aplicarResultado(it,blob)) novos++;
       feitos++;
     }
+    if(novos) try{ await puxarTurma(tk); }catch(e){} // foto e nome de quem acabou de entrar por um resultado
     await doSave(); buildWeek(); await preloadUrls(); renderAll(); preview();
     const conf=await marcarCirculos()||[];
     if(conf.length) setTimeout(()=>status('Confira o círculo (toque no Res. do Dia no print) de: '+conf.join(', ')+'.',true),4000);
+    { const jaSalvos=aplicarResultado.pulados||0; feitos-=jaSalvos; if(!feitos){ status((turma?turma+' ':'')+'Tudo em dia: os '+jaSalvos+' resultados da semana já estavam no Placar.'); return; } }
     status(feitos+' resultado'+(feitos>1?'s':'')+' puxado'+(feitos>1?'s':'')+' do app'+(novos?' · '+novos+' aluno'+(novos>1?'s':'')+' novo'+(novos>1?'s':'')+' na lista':'')+(semPrint?' · '+semPrint+' print'+(semPrint>1?'s':'')+' não baixou':'')+'. '+(turma?turma+' ':'')+'Confira os valores antes de gerar o vídeo.');
   }catch(err){ status('Sem conexão com o app Trader School.',true); }
   finally{ btn.disabled=false; }
